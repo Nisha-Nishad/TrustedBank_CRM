@@ -5,8 +5,8 @@ import Modal from '../components/Modal';
 import { api } from '../services/api';
 
 export default function LoginPage({ onLoginSuccess }) {
-  const [email, setEmail] = useState('ernishanishad@gmail.com');
-  const [password, setPassword] = useState('#dev@Free');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState('');
@@ -117,13 +117,6 @@ export default function LoginPage({ onLoginSuccess }) {
     }
   };
 
-  const setDemoAccount = (demoEmail, demoPassword) => {
-    setEmail(demoEmail);
-    setPassword(demoPassword);
-    setError('');
-    setSuccessAlert('');
-  };
-
   return (
     <div className="min-h-screen flex items-center justify-center p-3 sm:p-4 bg-gradient-to-b from-[#F8FAFC] to-[#EEF2F6]">
       <div className="w-full max-w-md bg-white rounded-2xl shadow-xl border border-[#E2E8F0] p-5 sm:p-8">
@@ -163,7 +156,8 @@ export default function LoginPage({ onLoginSuccess }) {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   required
-                  placeholder="name@domain.com"
+                  autoComplete="off"
+                  placeholder="Enter your official email"
                   className="w-full bg-white border border-[#CBD5E1] text-xs rounded-lg pl-9 pr-3 py-2.5 text-[#0F172A] focus:outline-none focus:ring-2 focus:ring-[#1E3A8A]"
                 />
               </div>
@@ -193,6 +187,8 @@ export default function LoginPage({ onLoginSuccess }) {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   required
+                  autoComplete="new-password"
+                  placeholder="Enter your password"
                   className="w-full bg-white border border-[#CBD5E1] text-xs rounded-lg pl-9 pr-10 py-2.5 text-[#0F172A] focus:outline-none focus:ring-2 focus:ring-[#1E3A8A]"
                 />
                 <button
@@ -240,7 +236,7 @@ export default function LoginPage({ onLoginSuccess }) {
                   minLength={6}
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
-                  placeholder="Min 6 characters (e.g. #dev@Free)"
+                  placeholder="Enter a strong password (min 6 characters)"
                   className="w-full border border-[#CBD5E1] rounded-lg px-3 py-2 pr-10 text-xs text-[#0F172A] focus:outline-none focus:ring-2 focus:ring-[#1E3A8A]"
                 />
                 <button
@@ -286,44 +282,8 @@ export default function LoginPage({ onLoginSuccess }) {
           </form>
         )}
 
-        {/* Quick Testing Accounts */}
-        <div className="mt-6 pt-5 border-t border-[#E2E8F0] text-xs">
-          <div className="font-bold text-[#0F172A] mb-2 flex items-center justify-between">
-            <span>Quick-Select Testing Role:</span>
-            <span className="text-[10px] text-[#64748B]">1-Click Fill</span>
-          </div>
-          <div className="grid grid-cols-3 gap-2">
-            <button
-              type="button"
-              onClick={() => setDemoAccount('ernishanishad@gmail.com', '#dev@Free')}
-              className="px-2 py-1.5 rounded-lg border border-[#1E3A8A] bg-[#EFF6FF] text-[11px] font-bold text-[#1E3A8A] text-center truncate hover:bg-[#DBEAFE]"
-              title="Nisha Nishad (Admin)"
-            >
-              👑 Admin (Nisha)
-            </button>
-            <button
-              type="button"
-              onClick={() => setDemoAccount('manager@trustbank.in', 'Password@123')}
-              className="px-2 py-1.5 rounded-lg border border-[#CBD5E1] text-[11px] font-semibold text-[#0F172A] hover:bg-[#F1F5F9] text-center truncate"
-            >
-              👔 Manager
-            </button>
-            <button
-              type="button"
-              onClick={() => setDemoAccount('rep1@trustbank.in', 'Password@123')}
-              className="px-2 py-1.5 rounded-lg border border-[#CBD5E1] text-[11px] font-semibold text-[#0F172A] hover:bg-[#F1F5F9] text-center truncate"
-            >
-              💼 RM-1 (Amit)
-            </button>
-          </div>
-
-          <div className="mt-2 text-[10px] text-[#64748B] text-center">
-            Total 10 Relationship Managers available for practice & testing
-          </div>
-        </div>
-
         {/* Security Notice */}
-        <div className="mt-5 text-center text-[10px] text-[#94A3B8] flex items-center justify-center gap-1.5">
+        <div className="mt-6 pt-4 border-t border-[#E2E8F0] text-center text-[10px] text-[#94A3B8] flex items-center justify-center gap-1.5">
           <Shield className="w-3.5 h-3.5 text-[#16A34A]" />
           <span>Bank-grade 256-bit SSL &bull; Strict Role-Based Access Control</span>
         </div>
@@ -350,7 +310,7 @@ export default function LoginPage({ onLoginSuccess }) {
                   required
                   value={forgotEmail}
                   onChange={(e) => setForgotEmail(e.target.value)}
-                  placeholder="name@trustbank.in / gmail.com"
+                  placeholder="Enter your registered email"
                   className="w-full border border-[#CBD5E1] rounded-lg pl-9 pr-3 py-2 text-xs text-[#0F172A]"
                 />
               </div>

@@ -28,7 +28,13 @@ import { api } from './services/api';
 export default function App() {
   const [user, setUser] = useState(() => {
     const savedUser = localStorage.getItem('crm_user');
-    return savedUser ? JSON.parse(savedUser) : null;
+    const savedToken = localStorage.getItem('crm_token');
+    if (!savedUser || !savedToken) return null;
+    try {
+      return JSON.parse(savedUser);
+    } catch {
+      return null;
+    }
   });
 
   const [activePage, setActivePage] = useState('dashboard');
