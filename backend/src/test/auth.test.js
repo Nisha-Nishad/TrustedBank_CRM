@@ -138,7 +138,9 @@ describe('Module 1: Authentication & Role-Based Access Control', () => {
     });
   });
 
-  describe('User Management (Admin Role Guard)', () => {
+  describe('User Management (Admin & Manager Role Guards)', () => {
+    let managerCreatedUserId;
+
     it('Forbidden: Sales Rep cannot list users (403)', async () => {
       const res = await request(app)
         .get('/users')
@@ -147,12 +149,52 @@ describe('Module 1: Authentication & Role-Based Access Control', () => {
       expect(res.body.error).toContain('Forbidden');
     });
 
-    it('Forbidden: Manager cannot list users (403)', async () => {
+    it('Happy path: Manager can list users (200)', async () => {
       const res = await request(app)
         .get('/users')
         .set('Authorization', `Bearer ${managerToken}`);
-      expect(res.statusCode).toBe(403);
-      expect(res.body.error).toContain('Forbidden');
+      expect(res.statusCode).toBe(200);
+      expect(Array.isArray(res.body.users)).toBe(true);
+    });
+
+    it('Happy path: Manager can create a Sales Rep and disable them, but cannot delete (403)', async () => {
+      const createRes = await request(app)
+        .post('/users')
+        .set('Authorization', `Bearer ${managerToken}`)
+        .send({
+          name: 'Manager Created RM',
+          email: 'mgr.created.rm@trustbank.in',
+          password: 'Password@123',
+          role: 'SALES_REP',
+        });
+      expect(createRes.statusCode).toBe(201);
+      managerCreatedUserId = createRes.body.user.id;
+
+      // Manager can disable user
+      const disableRes = await request(app)
+        .put(`/users/${managerCreatedUserId}`)
+        .set('Authorization', `Bearer ${managerToken}`)
+        .send({ isActive: false });
+      expect(disableRes.statusCode).toBe(200);
+      expect(disableRes.body.user.isActive).toBe(false);
+
+      // Manager cannot delete user (Admin only)
+      const deleteRes = await request(app)
+        .delete(`/users/${managerCreatedUserId}`)
+        .set('Authorization', `Bearer ${managerToken}`);
+      expect(deleteRes.statusCode).toBe(403);
+
+      // Manager cannot create Admin account
+      const adminCreateRes = await request(app)
+        .post('/users')
+        .set('Authorization', `Bearer ${managerToken}`)
+        .send({
+          name: 'Sneaky Admin',
+          email: 'sneaky.admin@trustbank.in',
+          password: 'Password@123',
+          role: 'ADMIN',
+        });
+      expect(adminCreateRes.statusCode).toBe(403);
     });
 
     it('Happy path: Admin can list all users (200)', async () => {
@@ -210,6 +252,27 @@ describe('Module 1: Authentication & Role-Based Access Control', () => {
       });
       expect(loginRes.statusCode).toBe(403);
       expect(loginRes.body.error).toContain('deactivated');
+    });
+
+    it('Happy path: Admin can permanently delete users (200)', async () => {
+      if (managerCreatedUserId) {
+        const delRes = await request(app)
+          .delete(`/users/${managerCreatedUserId}`)
+          .set('Authorization', `Bearer ${adminToken}`);
+        expect(delRes.statusCode).toBe(200);
+
+        const deletedCheck = await prisma.user.findUnique({ where: { id: managerCreatedUserId } });
+        expect(deletedCheck).toBeNull();
+      }
+    });
+
+    it('Happy path: Authenticated user can fetch active RMs list for dropdowns (200)', async () => {
+      const res = await request(app)
+        .get('/users/rms')
+        .set('Authorization', `Bearer ${repToken}`);
+      expect(res.statusCode).toBe(200);
+      expect(Array.isArray(res.body.rms)).toBe(true);
+      expect(res.body.rms.length).toBeGreaterThanOrEqual(1);
     });
   });
 

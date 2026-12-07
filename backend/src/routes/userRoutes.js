@@ -1,16 +1,26 @@
 const express = require('express');
-const { listUsers, createUser, updateUser, deleteUser } = require('../controllers/userController');
+const {
+  listUsers,
+  listRms,
+  createUser,
+  updateUser,
+  deleteUser,
+} = require('../controllers/userController');
 const { authenticateToken, requireRole } = require('../middleware/auth');
 
 const router = express.Router();
 
-// All user management routes are restricted to ADMIN only
 router.use(authenticateToken);
-router.use(requireRole('ADMIN'));
 
-router.get('/', listUsers);
-router.post('/', createUser);
-router.put('/:id', updateUser);
-router.delete('/:id', deleteUser);
+// Active Relationship Managers list for dropdowns (Leads, Deals, Tickets)
+router.get('/rms', listRms);
+
+// Admin & Manager can view, create, and update/disable users
+router.get('/', requireRole('ADMIN', 'MANAGER'), listUsers);
+router.post('/', requireRole('ADMIN', 'MANAGER'), createUser);
+router.put('/:id', requireRole('ADMIN', 'MANAGER'), updateUser);
+
+// Only Admin can permanently delete users
+router.delete('/:id', requireRole('ADMIN'), deleteUser);
 
 module.exports = router;

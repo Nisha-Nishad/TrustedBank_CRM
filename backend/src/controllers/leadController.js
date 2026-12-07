@@ -114,7 +114,12 @@ async function createLead(req, res, next) {
       });
     }
 
-    const data = parseResult.data;
+    const data = { ...parseResult.data };
+
+    // Normalize empty string assignedToId to null
+    if (data.assignedToId === '') {
+      data.assignedToId = null;
+    }
 
     // Default assignedToId for Sales Rep to self if not provided
     if (req.user.role === 'SALES_REP' && !data.assignedToId) {
@@ -164,9 +169,14 @@ async function updateLead(req, res, next) {
       return res.status(403).json({ error: 'Forbidden: You can only modify your assigned leads' });
     }
 
+    const updateData = { ...parseResult.data };
+    if (updateData.assignedToId === '') {
+      updateData.assignedToId = null;
+    }
+
     const updatedLead = await prisma.lead.update({
       where: { id },
-      data: parseResult.data,
+      data: updateData,
       include: {
         assignedTo: { select: { id: true, name: true, email: true, role: true } },
       },

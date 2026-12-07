@@ -4,8 +4,12 @@ import Button from '../components/Button';
 import Badge from '../components/Badge';
 import Modal from '../components/Modal';
 
-export default function LeadsPage({ onNotify }) {
+export default function LeadsPage({ user, onNotify }) {
+  const currentUser = user || JSON.parse(localStorage.getItem('crm_user') || '{}');
+  const isSalesRep = currentUser?.role === 'SALES_REP';
+
   const [leads, setLeads] = useState([]);
+  const [rms, setRms] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [statusFilter, setStatusFilter] = useState('');
   const [sourceFilter, setSourceFilter] = useState('');
@@ -19,6 +23,8 @@ export default function LeadsPage({ onNotify }) {
     email: '',
     source: 'WEBSITE',
     productInterest: 'Home Loan (₹50 Lakh)',
+    status: 'NEW',
+    assignedToId: isSalesRep ? currentUser?.id || '' : '',
   });
   const [formLoading, setFormLoading] = useState(false);
 
@@ -39,6 +45,19 @@ export default function LeadsPage({ onNotify }) {
     }
   };
 
+  const fetchRms = async () => {
+    try {
+      const res = await api.getRms();
+      setRms(res.rms || []);
+    } catch (err) {
+      // Non-blocking fallback
+    }
+  };
+
+  useEffect(() => {
+    fetchRms();
+  }, []);
+
   useEffect(() => {
     fetchLeads();
   }, [statusFilter, sourceFilter]);
@@ -52,7 +71,10 @@ export default function LeadsPage({ onNotify }) {
     e.preventDefault();
     setFormLoading(true);
     try {
-      await api.createLead(formData);
+      await api.createLead({
+        ...formData,
+        assignedToId: formData.assignedToId || null,
+      });
       onNotify?.('Lead created successfully!', 'success');
       setIsModalOpen(false);
       setFormData({
@@ -61,12 +83,34 @@ export default function LeadsPage({ onNotify }) {
         email: '',
         source: 'WEBSITE',
         productInterest: 'Home Loan (₹50 Lakh)',
+        status: 'NEW',
+        assignedToId: isSalesRep ? currentUser?.id || '' : '',
       });
       fetchLeads();
     } catch (err) {
       onNotify?.(err.message, 'error');
     } finally {
       setFormLoading(false);
+    }
+  };
+
+  const handleStatusChange = async (leadId, newStatus) => {
+    try {
+      await api.updateLead(leadId, { status: newStatus });
+      onNotify?.(`Lead status updated to ${newStatus}`, 'success');
+      fetchLeads();
+    } catch (err) {
+      onNotify?.(err.message, 'error');
+    }
+  };
+
+  const handleAssignRmChange = async (leadId, newRmId) => {
+    try {
+      await api.updateLead(leadId, { assignedToId: newRmId || null });
+      onNotify?.('Assigned RM updated successfully!', 'success');
+      fetchLeads();
+    } catch (err) {
+      onNotify?.(err.message, 'error');
     }
   };
 
@@ -145,7 +189,7 @@ export default function LeadsPage({ onNotify }) {
 
       {/* Leads Table */}
       <div className="bg-white rounded-xl border border-[#E2E8F0] shadow-sm overflow-x-auto custom-scrollbar">
-        <table className="w-full text-left text-xs min-w-[700px]">
+        <table className="w-full text-left text-xs min-w-[820px]">
           <thead className="bg-[#F8FAFC] text-[#64748B] border-b border-[#E2E8F0]">
             <tr>
               <th className="py-3 px-4 font-semibold">Lead Name</th>
@@ -178,19 +222,49 @@ export default function LeadsPage({ onNotify }) {
                     <Badge variant="neutral">{lead.source}</Badge>
                   </td>
                   <td className="py-3.5 px-4 font-semibold text-[#0F172A]">{lead.productInterest}</td>
-                  <td className="py-3.5 px-4 text-[#64748B]">{lead.assignedTo?.name || 'Unassigned'}</td>
+                  <td className="py-3.5 px-4 text-[#64748B]">
+                    {!isSalesRep && lead.status !== 'CONVERTED' ? (
+                      <select
+                        value={lead.assignedToId || ''}
+                        onChange={(e) => handleAssignRmChange(lead.id, e.target.value)}
+                        className="border border-[#CBD5E1] rounded-lg px-2 py-1 text-[11px] bg-white text-[#0F172A] max-w-[160px]"
+                      >
+                        <option value="">Unassigned</option>
+                        {rms.map((rm) => (
+                          <option key={rm.id} value={rm.id}>
+                            {rm.name}
+                          </option>
+                        ))}
+                      </select>
+                    ) : (
+                      <span>{lead.assignedTo?.name || 'Unassigned'}</span>
+                    )}
+                  </td>
                   <td className="py-3.5 px-4">
                     <Badge variant={statusBadgeVariant[lead.status] || 'neutral'}>{lead.status}</Badge>
                   </td>
-                  <td className="py-3.5 px-4 text-right space-x-1.5">
+                  <td className="py-3.5 px-4 text-right">
                     {lead.status !== 'CONVERTED' ? (
-                      <Button
-                        size="sm"
-                        onClick={() => handleConvertLead(lead.id)}
-                        className="bg-[#16A34A] hover:bg-[#15803D]"
-                      >
-                        Convert &rarr;
-                      </Button>
+                      <div className="inline-flex items-center justify-end gap-2">
+                        <select
+                          aria-label="Update Lead Status"
+                          value={lead.status}
+                          onChange={(e) => handleStatusChange(lead.id, e.target.value)}
+                          className="border border-[#CBD5E1] rounded-lg px-2 py-1 text-[11px] font-semibold bg-white text-[#0F172A] focus:outline-none focus:ring-1 focus:ring-[#1E3A8A]"
+                        >
+                          <option value="NEW">New</option>
+                          <option value="CONTACTED">Contacted</option>
+                          <option value="QUALIFIED">Qualified</option>
+                          <option value="LOST">Lost</option>
+                        </select>
+                        <Button
+                          size="sm"
+                          onClick={() => handleConvertLead(lead.id)}
+                          className="bg-[#16A34A] hover:bg-[#15803D]"
+                        >
+                          Convert &rarr;
+                        </Button>
+                      </div>
                     ) : (
                       <Badge variant="success">Converted ✓</Badge>
                     )}
@@ -264,6 +338,37 @@ export default function LeadsPage({ onNotify }) {
                 className="w-full border border-[#CBD5E1] rounded-lg px-3 py-2 text-xs"
                 placeholder="e.g. Home Loan (₹45 L)"
               />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-semibold text-[#0F172A] mb-1">Lead Status</label>
+              <select
+                value={formData.status}
+                onChange={(e) => setFormData({ ...formData, status: e.target.value })}
+                className="w-full border border-[#CBD5E1] rounded-lg px-3 py-2 text-xs bg-white"
+              >
+                <option value="NEW">New</option>
+                <option value="CONTACTED">Contacted</option>
+                <option value="QUALIFIED">Qualified</option>
+                <option value="LOST">Lost</option>
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-[#0F172A] mb-1">Assigned RM</label>
+              <select
+                value={formData.assignedToId}
+                onChange={(e) => setFormData({ ...formData, assignedToId: e.target.value })}
+                className="w-full border border-[#CBD5E1] rounded-lg px-3 py-2 text-xs bg-white"
+              >
+                <option value="">-- Unassigned --</option>
+                {rms.map((rm) => (
+                  <option key={rm.id} value={rm.id}>
+                    {rm.name}
+                  </option>
+                ))}
+              </select>
             </div>
           </div>
 

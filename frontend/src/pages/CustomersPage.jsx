@@ -141,7 +141,13 @@ export default function CustomersPage({ onViewCustomer360, onNotify }) {
                     <Badge variant={c.type === 'BUSINESS' ? 'purple' : 'primary'}>{c.type}</Badge>
                   </td>
                   <td className="py-3.5 px-4">
-                    <Badge variant="success">✓ Verified</Badge>
+                    {c.kycStatus === 'VERIFIED' ? (
+                      <Badge variant="success">✓ Verified</Badge>
+                    ) : c.kycStatus === 'REJECTED' ? (
+                      <Badge variant="danger">✕ Rejected</Badge>
+                    ) : (
+                      <Badge variant="warning">⏳ Pending</Badge>
+                    )}
                   </td>
                   <td className="py-3.5 px-4 text-[#64748B]">
                     {new Date(c.createdAt).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}

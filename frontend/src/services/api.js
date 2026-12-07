@@ -49,8 +49,9 @@ export const api = {
     localStorage.removeItem('crm_user');
   },
 
-  // Users (Admin)
+  // Users (Admin & Manager)
   getUsers: () => apiRequest('/users'),
+  getRms: () => apiRequest('/users/rms'),
   createUser: (userData) =>
     apiRequest('/users', {
       method: 'POST',

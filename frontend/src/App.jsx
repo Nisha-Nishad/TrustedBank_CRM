@@ -103,7 +103,7 @@ export default function App() {
         {/* Scrollable Data Page */}
         <main className="flex-1 overflow-y-auto custom-scrollbar pb-16 md:pb-0">
           {activePage === 'dashboard' && <DashboardPage setActivePage={setActivePage} onNotify={notify} />}
-          {activePage === 'leads' && <LeadsPage onNotify={notify} />}
+          {activePage === 'leads' && <LeadsPage user={user} onNotify={notify} />}
           {activePage === 'customers' && (
             <CustomersPage onViewCustomer360={handleViewCustomer360} onNotify={notify} />
           )}
@@ -121,8 +121,8 @@ export default function App() {
               onNotify={notify}
             />
           )}
-          {activePage === 'admin' && user?.role === 'ADMIN' && (
-            <AdminUsersPage onNotify={notify} />
+          {activePage === 'admin' && (user?.role === 'ADMIN' || user?.role === 'MANAGER') && (
+            <AdminUsersPage user={user} onNotify={notify} />
           )}
           {activePage === 'audit' && user?.role === 'ADMIN' && (
             <AuditLogsPage onNotify={notify} />

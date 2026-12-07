@@ -33,9 +33,15 @@ export default function Sidebar({
     { id: 'settings', label: 'Settings', icon: Settings },
   ];
 
-  // Admin options
+  // Admin & Manager options
+  if (user?.role === 'ADMIN' || user?.role === 'MANAGER') {
+    menuItems.push({
+      id: 'admin',
+      label: user?.role === 'ADMIN' ? 'Users & Roles' : 'Team Users',
+      icon: ShieldCheck,
+    });
+  }
   if (user?.role === 'ADMIN') {
-    menuItems.push({ id: 'admin', label: 'Admin Users', icon: ShieldCheck });
     menuItems.push({ id: 'audit', label: 'Audit Trail', icon: ShieldAlert });
   }
 
