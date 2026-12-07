@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Upload, Download } from 'lucide-react';
+import { Upload, Download, Trash2 } from 'lucide-react';
 import { api } from '../services/api';
 import Button from '../components/Button';
 import Badge from '../components/Badge';
@@ -127,6 +127,17 @@ export default function LeadsPage({ user, onNotify }) {
     try {
       await api.convertLead(leadId);
       onNotify?.('Lead converted to Customer successfully!', 'success');
+      fetchLeads();
+    } catch (err) {
+      onNotify?.(err.message, 'error');
+    }
+  };
+
+  const handleDeleteLead = async (lead) => {
+    if (!confirm(`Move lead "${lead.name}" to Dustbin? You can restore it anytime from Dustbin.`)) return;
+    try {
+      await api.deleteLead(lead.id);
+      onNotify?.(`Lead "${lead.name}" moved to Dustbin`, 'success');
       fetchLeads();
     } catch (err) {
       onNotify?.(err.message, 'error');
@@ -325,9 +336,25 @@ export default function LeadsPage({ user, onNotify }) {
                         >
                           Convert &rarr;
                         </Button>
+                        <button
+                          onClick={() => handleDeleteLead(lead)}
+                          title="Move Lead to Dustbin"
+                          className="p-1.5 rounded-lg text-[#94A3B8] hover:text-rose-600 hover:bg-rose-50 transition"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
                       </div>
                     ) : (
-                      <Badge variant="success">Converted ✓</Badge>
+                      <div className="inline-flex items-center justify-end gap-2">
+                        <Badge variant="success">Converted ✓</Badge>
+                        <button
+                          onClick={() => handleDeleteLead(lead)}
+                          title="Move Lead to Dustbin"
+                          className="p-1.5 rounded-lg text-[#94A3B8] hover:text-rose-600 hover:bg-rose-50 transition"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
                     )}
                   </td>
                 </tr>

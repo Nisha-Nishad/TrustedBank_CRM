@@ -13,6 +13,7 @@ import {
   User,
   Calculator,
   FileDown,
+  Trash2,
 } from 'lucide-react';
 
 export default function DealsPage({ onNotify }) {
@@ -133,6 +134,17 @@ export default function DealsPage({ onNotify }) {
     try {
       await api.downloadSanctionLetter(deal.id, deal.title);
       onNotify?.('Official Sanction Letter PDF downloaded!', 'success');
+    } catch (err) {
+      onNotify?.(err.message, 'error');
+    }
+  };
+
+  const handleDeleteDeal = async (deal) => {
+    if (!confirm(`Move deal "${deal.title}" to Dustbin? You can restore it anytime from Dustbin.`)) return;
+    try {
+      await api.deleteDeal(deal.id);
+      onNotify?.(`Deal "${deal.title}" moved to Dustbin`, 'success');
+      fetchDeals();
     } catch (err) {
       onNotify?.(err.message, 'error');
     }
@@ -337,18 +349,27 @@ export default function DealsPage({ onNotify }) {
                             {/* Quick Stage Mover */}
                             <div className="flex items-center justify-between text-[10px] text-[#64748B] pt-1">
                               <span>RM: {deal.owner?.name?.split(' ')[0] || 'Rep'}</span>
-                              <select
-                                value={deal.stage}
-                                onChange={(e) => handleStageChange(deal.id, e.target.value)}
-                                className="bg-[#F8FAFC] border border-[#CBD5E1] rounded px-1.5 py-0.5 text-[10px] font-semibold text-[#0F172A]"
-                              >
-                                {STAGES.map((s) => (
-                                  <option key={s.key} value={s.key}>
-                                    &rarr; {s.label}
-                                  </option>
-                                ))}
-                                <option value="LOST">&rarr; Lost</option>
-                              </select>
+                              <div className="flex items-center gap-1">
+                                <select
+                                  value={deal.stage}
+                                  onChange={(e) => handleStageChange(deal.id, e.target.value)}
+                                  className="bg-[#F8FAFC] border border-[#CBD5E1] rounded px-1.5 py-0.5 text-[10px] font-semibold text-[#0F172A]"
+                                >
+                                  {STAGES.map((s) => (
+                                    <option key={s.key} value={s.key}>
+                                      &rarr; {s.label}
+                                    </option>
+                                  ))}
+                                  <option value="LOST">&rarr; Lost</option>
+                                </select>
+                                <button
+                                  onClick={() => handleDeleteDeal(deal)}
+                                  title="Move Deal to Dustbin"
+                                  className="p-1 rounded text-[#94A3B8] hover:text-rose-600 hover:bg-rose-50 transition"
+                                >
+                                  <Trash2 className="w-3 h-3" />
+                                </button>
+                              </div>
                             </div>
                           </div>
                         </div>

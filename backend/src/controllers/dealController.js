@@ -2,6 +2,7 @@ const { z } = require('zod');
 const prisma = require('../config/db');
 const { generateSanctionLetterPdf } = require('../utils/sanctionPdfGenerator');
 const { createNotification, notifyRoles } = require('../services/notificationService');
+const { moveToTrash } = require('../services/trashService');
 
 const VALID_STAGES = [
   'NEW',
@@ -644,6 +645,15 @@ async function deleteDeal(req, res, next) {
       return res.status(403).json({ error: 'Forbidden: You can only delete your own deals' });
     }
 
+    await moveToTrash({
+      entityType: 'DEAL',
+      entityId: deal.id,
+      title: deal.title,
+      subtitle: `₹${Number(deal.amount || 0).toLocaleString('en-IN')} • ${deal.loanType || 'LOAN'} (${deal.stage})`,
+      record: deal,
+      deletedBy: req.user,
+    });
+
     await prisma.task.deleteMany({ where: { relatedType: 'DEAL', relatedId: id } });
     await prisma.note.deleteMany({ where: { relatedType: 'DEAL', relatedId: id } });
     await prisma.deal.delete({ where: { id } });
@@ -654,11 +664,11 @@ async function deleteDeal(req, res, next) {
         action: 'DELETE',
         entityType: 'DEAL',
         entityId: id,
-        details: `Deleted deal "${deal.title}"`,
+        details: `Moved deal "${deal.title}" to Dustbin`,
       },
     });
 
-    return res.json({ message: 'Deal deleted successfully' });
+    return res.json({ message: 'Deal moved to Dustbin successfully' });
   } catch (err) {
     next(err);
   }

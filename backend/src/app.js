@@ -24,6 +24,7 @@ const searchRoutes = require('./routes/searchRoutes');
 const kycRoutes = require('./routes/kycRoutes');
 const ticketRoutes = require('./routes/ticketRoutes');
 const notificationRoutes = require('./routes/notificationRoutes');
+const trashRoutes = require('./routes/trashRoutes');
 
 initProcessMonitoring();
 
@@ -119,6 +120,7 @@ app.use('/search', searchRoutes);
 app.use('/kyc', kycRoutes);
 app.use('/tickets', ticketRoutes);
 app.use('/notifications', notificationRoutes);
+app.use('/trash', trashRoutes);
 
 // Global 404 handler
 app.use((req, res) => {

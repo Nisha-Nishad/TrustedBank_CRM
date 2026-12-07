@@ -1,6 +1,7 @@
 const { z } = require('zod');
 const prisma = require('../config/db');
 const { createNotification } = require('../services/notificationService');
+const { moveToTrash } = require('../services/trashService');
 
 function normalizePhone(phone) {
   return String(phone || '').replace(/\D/g, '').slice(-10);
@@ -536,6 +537,15 @@ async function deleteLead(req, res, next) {
       return res.status(403).json({ error: 'Forbidden: You can only delete your assigned leads' });
     }
 
+    await moveToTrash({
+      entityType: 'LEAD',
+      entityId: lead.id,
+      title: lead.name,
+      subtitle: `${lead.productInterest} • ${lead.phone}`,
+      record: lead,
+      deletedBy: req.user,
+    });
+
     await prisma.task.deleteMany({ where: { relatedType: 'LEAD', relatedId: id } });
     await prisma.note.deleteMany({ where: { relatedType: 'LEAD', relatedId: id } });
     await prisma.deal.deleteMany({ where: { leadId: id } });
@@ -547,11 +557,11 @@ async function deleteLead(req, res, next) {
         action: 'DELETE',
         entityType: 'LEAD',
         entityId: id,
-        details: `Deleted lead ${lead.name}`,
+        details: `Moved lead ${lead.name} to Dustbin`,
       },
     });
 
-    return res.json({ message: 'Lead deleted successfully' });
+    return res.json({ message: 'Lead moved to Dustbin successfully' });
   } catch (err) {
     next(err);
   }

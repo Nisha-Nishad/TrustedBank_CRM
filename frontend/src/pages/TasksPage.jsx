@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { Trash2 } from 'lucide-react';
 import { api } from '../services/api';
 import Button from '../components/Button';
 import Badge from '../components/Badge';
@@ -40,6 +41,17 @@ export default function TasksPage({ onNotify }) {
     try {
       await api.toggleTaskComplete(taskId);
       onNotify?.('Task status updated!', 'success');
+      fetchTasks();
+    } catch (err) {
+      onNotify?.(err.message, 'error');
+    }
+  };
+
+  const handleDeleteTask = async (task) => {
+    if (!confirm(`Move task "${task.title}" to Dustbin?`)) return;
+    try {
+      await api.deleteTask(task.id);
+      onNotify?.(`Task "${task.title}" moved to Dustbin`, 'success');
       fetchTasks();
     } catch (err) {
       onNotify?.(err.message, 'error');
@@ -155,6 +167,13 @@ export default function TasksPage({ onNotify }) {
                       minute: '2-digit',
                     })}
                   </span>
+                  <button
+                    onClick={() => handleDeleteTask(task)}
+                    title="Move Task to Dustbin"
+                    className="p-1.5 rounded-lg text-[#94A3B8] hover:text-rose-600 hover:bg-rose-50 transition"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
                 </div>
               </div>
             );

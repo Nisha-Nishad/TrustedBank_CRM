@@ -1,5 +1,6 @@
 const { z } = require('zod');
 const prisma = require('../config/db');
+const { moveToTrash } = require('../services/trashService');
 
 const createTaskSchema = z.object({
   title: z.string().min(2, 'Task title must have at least 2 characters'),
@@ -246,6 +247,15 @@ async function deleteTask(req, res, next) {
       return res.status(403).json({ error: 'Forbidden: You can only delete your own tasks' });
     }
 
+    await moveToTrash({
+      entityType: 'TASK',
+      entityId: task.id,
+      title: task.title,
+      subtitle: `${task.type} • ${task.status}`,
+      record: task,
+      deletedBy: req.user,
+    });
+
     await prisma.task.delete({ where: { id } });
 
     await prisma.activityLog.create({
@@ -254,11 +264,11 @@ async function deleteTask(req, res, next) {
         action: 'DELETE',
         entityType: 'TASK',
         entityId: id,
-        details: `Deleted task "${task.title}"`,
+        details: `Moved task "${task.title}" to Dustbin`,
       },
     });
 
-    return res.json({ message: 'Task deleted successfully' });
+    return res.json({ message: 'Task moved to Dustbin successfully' });
   } catch (err) {
     next(err);
   }

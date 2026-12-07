@@ -1,6 +1,7 @@
 const bcrypt = require('bcryptjs');
 const { z } = require('zod');
 const prisma = require('../config/db');
+const { moveToTrash } = require('../services/trashService');
 
 const createUserSchema = z.object({
   name: z.string().min(2, 'Name must have at least 2 characters'),
@@ -190,8 +191,18 @@ async function deleteUser(req, res, next) {
       return res.status(404).json({ error: 'User not found' });
     }
 
-    // Safely detach optional relations & reassign mandatory relations before permanent delete
+    // Archive snapshot in Dustbin & safely detach/reassign relations
     await prisma.$transaction(async (tx) => {
+      await moveToTrash({
+        entityType: 'USER',
+        entityId: user.id,
+        title: user.name,
+        subtitle: `${user.email} (${user.role})`,
+        record: user,
+        deletedBy: req.user,
+        tx,
+      });
+
       await tx.lead.updateMany({ where: { assignedToId: id }, data: { assignedToId: null } });
       await tx.deal.updateMany({ where: { approvedById: id }, data: { approvedById: null } });
       await tx.kycDocument.updateMany({ where: { verifiedById: id }, data: { verifiedById: null } });
@@ -212,12 +223,12 @@ async function deleteUser(req, res, next) {
           action: 'DELETE',
           entityType: 'USER',
           entityId: id,
-          details: `Permanently deleted user ${user.email} (${user.role})`,
+          details: `Moved user ${user.email} (${user.role}) to Dustbin`,
         },
       });
     });
 
-    return res.json({ message: 'User deleted permanently' });
+    return res.json({ message: 'User moved to Dustbin successfully' });
   } catch (err) {
     next(err);
   }

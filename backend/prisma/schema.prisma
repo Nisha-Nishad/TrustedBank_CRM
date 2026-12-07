@@ -27,6 +27,7 @@ model User {
   activityLogs      ActivityLog[]
   refreshTokens     RefreshToken[]
   notifications     Notification[]
+  deletedTrashItems TrashItem[]
 
   // Phase 2 Banking Relations
   verifiedDocuments KycDocument[]
@@ -228,4 +229,24 @@ model Notification {
 
   @@index([userId, isRead])
   @@map("notifications")
+}
+
+model TrashItem {
+  id             String   @id @default(uuid())
+  entityType     String   // USER, CUSTOMER, LEAD, DEAL, TASK, TICKET, NOTE, KYC_DOCUMENT
+  entityId       String
+  title          String
+  subtitle       String?
+  payload        String   // Complete JSON snapshot for 1-click Restore
+  deletedById    String?
+  deletedBy      User?    @relation(fields: [deletedById], references: [id], onDelete: SetNull)
+  deletedByName  String
+  deletedByEmail String?
+  deletedByRole  String
+  deletedAt      DateTime @default(now())
+
+  @@index([entityType])
+  @@index([deletedById])
+  @@index([deletedAt])
+  @@map("trash_items")
 }

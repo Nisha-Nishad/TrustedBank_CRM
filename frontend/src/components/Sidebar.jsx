@@ -11,6 +11,7 @@ import {
   ShieldAlert,
   LifeBuoy,
   Calculator,
+  Trash2,
   LogOut,
   X,
 } from 'lucide-react';
@@ -32,6 +33,7 @@ export default function Sidebar({
     { id: 'tasks', label: 'Tasks', icon: CheckSquare },
     { id: 'tickets', label: 'Support & Tickets', icon: LifeBuoy },
     { id: 'reports', label: 'Reports', icon: BarChart3 },
+    { id: 'dustbin', label: 'Dustbin', icon: Trash2 },
     { id: 'settings', label: 'Settings', icon: Settings },
   ];
 

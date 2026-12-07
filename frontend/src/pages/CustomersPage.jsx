@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { Trash2 } from 'lucide-react';
 import { api } from '../services/api';
 import Button from '../components/Button';
 import Badge from '../components/Badge';
@@ -54,6 +55,17 @@ export default function CustomersPage({ onViewCustomer360, onNotify }) {
       onNotify?.(err.message, 'error');
     } finally {
       setFormLoading(false);
+    }
+  };
+
+  const handleDeleteCustomer = async (customer) => {
+    if (!confirm(`Move customer "${customer.name}" to Dustbin? You can restore them anytime from Dustbin.`)) return;
+    try {
+      await api.deleteCustomer(customer.id);
+      onNotify?.(`Customer "${customer.name}" moved to Dustbin`, 'success');
+      fetchCustomers();
+    } catch (err) {
+      onNotify?.(err.message, 'error');
     }
   };
 
@@ -153,9 +165,18 @@ export default function CustomersPage({ onViewCustomer360, onNotify }) {
                     {new Date(c.createdAt).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}
                   </td>
                   <td className="py-3.5 px-4 text-right">
-                    <Button size="sm" onClick={() => onViewCustomer360(c.id)}>
-                      View 360 &rarr;
-                    </Button>
+                    <div className="inline-flex items-center justify-end gap-2">
+                      <Button size="sm" onClick={() => onViewCustomer360(c.id)}>
+                        View 360 &rarr;
+                      </Button>
+                      <button
+                        onClick={() => handleDeleteCustomer(c)}
+                        title="Move Customer to Dustbin"
+                        className="p-1.5 rounded-lg text-[#94A3B8] hover:text-rose-600 hover:bg-rose-50 transition"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
                   </td>
                 </tr>
               ))

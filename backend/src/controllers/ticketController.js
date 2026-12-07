@@ -1,5 +1,6 @@
 const { z } = require('zod');
 const prisma = require('../config/db');
+const { moveToTrash } = require('../services/trashService');
 
 const VALID_STATUSES = ['OPEN', 'IN_PROGRESS', 'RESOLVED', 'CLOSED'];
 const VALID_PRIORITIES = ['LOW', 'MEDIUM', 'HIGH', 'URGENT'];
@@ -284,6 +285,15 @@ async function deleteTicket(req, res, next) {
       return res.status(404).json({ error: 'Ticket not found' });
     }
 
+    await moveToTrash({
+      entityType: 'TICKET',
+      entityId: ticket.id,
+      title: `${ticket.ticketNumber}: ${ticket.title}`,
+      subtitle: `${ticket.priority} • ${ticket.status} (${ticket.category})`,
+      record: ticket,
+      deletedBy: req.user,
+    });
+
     await prisma.ticket.delete({ where: { id } });
 
     await prisma.activityLog.create({
@@ -292,11 +302,11 @@ async function deleteTicket(req, res, next) {
         action: 'TICKET_DELETE',
         entityType: 'TICKET',
         entityId: id,
-        details: `Deleted ticket ${ticket.ticketNumber}`,
+        details: `Moved ticket ${ticket.ticketNumber} to Dustbin`,
       },
     });
 
-    return res.json({ message: 'Ticket deleted successfully' });
+    return res.json({ message: 'Ticket moved to Dustbin successfully' });
   } catch (err) {
     next(err);
   }

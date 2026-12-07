@@ -15,6 +15,7 @@ import {
   X,
   MessageSquare,
   ShieldAlert,
+  Trash2,
 } from 'lucide-react';
 import { api } from '../services/api';
 
@@ -123,6 +124,17 @@ export default function TicketsPage({ onNotify, onViewCustomer360 }) {
       onNotify?.(err.message || 'Failed to resolve ticket', 'error');
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const handleDeleteTicket = async (ticket) => {
+    if (!confirm(`Move ticket ${ticket.ticketNumber} to Dustbin?`)) return;
+    try {
+      await api.deleteTicket(ticket.id);
+      onNotify?.(`Ticket ${ticket.ticketNumber} moved to Dustbin`, 'success');
+      loadData();
+    } catch (err) {
+      onNotify?.(err.message || 'Failed to delete ticket', 'error');
     }
   };
 
@@ -396,6 +408,13 @@ export default function TicketsPage({ onNotify, onViewCustomer360 }) {
                       Resolve Ticket
                     </button>
                   )}
+                  <button
+                    onClick={() => handleDeleteTicket(t)}
+                    title="Move Ticket to Dustbin"
+                    className="p-1.5 rounded-lg text-[#94A3B8] hover:text-rose-600 hover:bg-rose-50 transition"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
                 </div>
               </div>
             ))}

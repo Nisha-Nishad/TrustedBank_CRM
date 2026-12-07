@@ -22,6 +22,7 @@ import SettingsPage from './pages/SettingsPage';
 import TicketsPage from './pages/TicketsPage';
 import AuditLogsPage from './pages/AuditLogsPage';
 import EmiCalculatorPage from './pages/EmiCalculatorPage';
+import DustbinPage from './pages/DustbinPage';
 import { api } from './services/api';
 
 export default function App() {
@@ -115,6 +116,7 @@ export default function App() {
             <TicketsPage onNotify={notify} onViewCustomer360={handleViewCustomer360} />
           )}
           {activePage === 'reports' && <ReportsPage onNotify={notify} />}
+          {activePage === 'dustbin' && <DustbinPage user={user} onNotify={notify} />}
           {activePage === 'settings' && <SettingsPage user={user} onNotify={notify} />}
           {activePage === 'customer-detail' && (
             <CustomerDetailPage

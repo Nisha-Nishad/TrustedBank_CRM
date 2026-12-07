@@ -1,5 +1,6 @@
 const { z } = require('zod');
 const prisma = require('../config/db');
+const { moveToTrash } = require('../services/trashService');
 
 const createNoteSchema = z.object({
   content: z.string().min(1, 'Note content cannot be empty'),
@@ -83,9 +84,18 @@ async function deleteNote(req, res, next) {
       return res.status(403).json({ error: 'Forbidden: You can only delete your own notes' });
     }
 
+    await moveToTrash({
+      entityType: 'NOTE',
+      entityId: note.id,
+      title: note.content.slice(0, 60),
+      subtitle: `Related to ${note.relatedType}`,
+      record: note,
+      deletedBy: req.user,
+    });
+
     await prisma.note.delete({ where: { id } });
 
-    return res.json({ message: 'Note deleted successfully' });
+    return res.json({ message: 'Note moved to Dustbin successfully' });
   } catch (err) {
     next(err);
   }

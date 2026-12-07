@@ -4,6 +4,7 @@ const { z } = require('zod');
 const { encrypt, decrypt } = require('../utils/cryptoUtil');
 const storageService = require('../services/storageService');
 const { createNotification } = require('../services/notificationService');
+const { moveToTrash } = require('../services/trashService');
 
 // Masking helper for sensitive ID numbers (Aadhaar, PAN)
 function maskDocumentNumber(docType, num) {
@@ -396,15 +397,22 @@ async function deleteDocument(req, res, next) {
       return res.status(403).json({ error: 'Forbidden: Cannot delete documents of other users' });
     }
 
-    if (document.fileUrl) {
-      await storageService.deleteFile(document.fileUrl);
-    }
+    // Archive KYC document into Dustbin (keep physical file until permanently deleted from Dustbin!)
+    const { customer: docCustomer, ...rawDocRecord } = document;
+    await moveToTrash({
+      entityType: 'KYC_DOCUMENT',
+      entityId: document.id,
+      title: `${document.documentType} (${docCustomer?.name || 'Customer'})`,
+      subtitle: `Status: ${document.status}`,
+      record: rawDocRecord,
+      deletedBy: req.user,
+    });
 
     await prisma.kycDocument.delete({ where: { id } });
     const newOverallStatus = await recalculateCustomerKycStatus(document.customerId);
 
     return res.json({
-      message: 'KYC document deleted successfully',
+      message: 'KYC document moved to Dustbin successfully',
       overallKycStatus: newOverallStatus,
     });
   } catch (err) {

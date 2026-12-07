@@ -53,13 +53,13 @@ export default function AdminUsersPage({ user, onNotify }) {
 
   const handleDeleteUser = async (targetUser) => {
     const confirmed = window.confirm(
-      `Are you sure you want to permanently delete "${targetUser.name}" (${targetUser.email})?\n\nTheir assigned customers, deals, tasks, and audit history will be safely preserved under your Admin account.`
+      `Move user "${targetUser.name}" (${targetUser.email}) to Dustbin?\n\nYou can restore this user anytime from Dustbin, or permanently delete them from Dustbin.`
     );
     if (!confirmed) return;
 
     try {
       await api.deleteUser(targetUser.id);
-      onNotify?.(`User "${targetUser.name}" deleted permanently`, 'success');
+      onNotify?.(`User "${targetUser.name}" moved to Dustbin`, 'success');
       fetchUsers();
     } catch (err) {
       onNotify?.(err.message, 'error');

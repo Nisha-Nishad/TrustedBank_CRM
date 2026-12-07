@@ -333,6 +333,18 @@ export const api = {
   markAllNotificationsRead: () =>
     apiRequest('/notifications/read-all', { method: 'PATCH' }),
 
+  // Dustbin / Recycle Bin
+  getTrash: (params = {}) => {
+    const q = new URLSearchParams(params).toString();
+    return apiRequest(`/trash${q ? `?${q}` : ''}`);
+  },
+  restoreTrashItem: (id) =>
+    apiRequest(`/trash/${id}/restore`, { method: 'POST' }),
+  permanentDeleteTrashItem: (id) =>
+    apiRequest(`/trash/${id}`, { method: 'DELETE' }),
+  emptyTrash: () =>
+    apiRequest('/trash', { method: 'DELETE' }),
+
   // Phase 2: Complaints / Support Tickets
   getTickets: (params = {}) => {
     const q = new URLSearchParams(params).toString();

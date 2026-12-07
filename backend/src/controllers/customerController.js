@@ -1,5 +1,6 @@
 const { z } = require('zod');
 const prisma = require('../config/db');
+const { moveToTrash } = require('../services/trashService');
 
 const customerSchema = z.object({
   name: z.string().min(2, 'Name must have at least 2 characters'),
@@ -193,6 +194,15 @@ async function deleteCustomer(req, res, next) {
       return res.status(403).json({ error: 'Forbidden: You can only delete your own customers' });
     }
 
+    await moveToTrash({
+      entityType: 'CUSTOMER',
+      entityId: existingCustomer.id,
+      title: existingCustomer.name,
+      subtitle: `${existingCustomer.email} • ${existingCustomer.phone}`,
+      record: existingCustomer,
+      deletedBy: req.user,
+    });
+
     // Clean linked deals/leads relations or delete
     await prisma.deal.deleteMany({ where: { customerId: id } });
     await prisma.task.deleteMany({ where: { relatedType: 'CUSTOMER', relatedId: id } });
@@ -205,11 +215,11 @@ async function deleteCustomer(req, res, next) {
         action: 'DELETE',
         entityType: 'CUSTOMER',
         entityId: id,
-        details: `Deleted customer ${existingCustomer.name}`,
+        details: `Moved customer ${existingCustomer.name} to Dustbin`,
       },
     });
 
-    return res.json({ message: 'Customer deleted successfully' });
+    return res.json({ message: 'Customer moved to Dustbin successfully' });
   } catch (err) {
     next(err);
   }
