@@ -21,6 +21,7 @@ import ReportsPage from './pages/ReportsPage';
 import SettingsPage from './pages/SettingsPage';
 import TicketsPage from './pages/TicketsPage';
 import AuditLogsPage from './pages/AuditLogsPage';
+import EmiCalculatorPage from './pages/EmiCalculatorPage';
 import { api } from './services/api';
 
 export default function App() {
@@ -108,6 +109,7 @@ export default function App() {
             <CustomersPage onViewCustomer360={handleViewCustomer360} onNotify={notify} />
           )}
           {activePage === 'deals' && <DealsPage onNotify={notify} />}
+          {activePage === 'emi-calculator' && <EmiCalculatorPage onNotify={notify} />}
           {activePage === 'tasks' && <TasksPage onNotify={notify} />}
           {activePage === 'tickets' && (
             <TicketsPage onNotify={notify} onViewCustomer360={handleViewCustomer360} />

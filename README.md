@@ -41,22 +41,55 @@ The project focuses on organizing customer relationships and simplifying day-to-
 - **Settings:** Dedicated settings management module.
 - <img width="1911" height="912" alt="image" src="https://github.com/user-attachments/assets/72aa6ccd-bda1-4d26-9ea0-f53880bc24ef" /><br><br><br><br>
 
+---
+
+## 🏦 Phase 2 — Advanced Banking & RBI Governance Features
+
+| Feature | What Was Built | Why It Was Added (Business & Banking Reason) |
+|---|---|---|
+| **Digital KYC Document Vault** | Upload & manage PAN, Aadhaar, Passport, Salary Slip, and ITR records per customer with Manager/Admin Verify & Reject actions and automatic overall KYC recalculation. | Banking onboarding requires auditable identity verification before account activation or loan disbursal. |
+| **Customer 360° Unified View** | Single dashboard combining customer profile, CIBIL score, monthly income, KYC Vault, active loan deals, SLA support tickets, and notes timeline. | Eliminates tab-switching for Relationship Managers so every decision has complete borrower context in one place. |
+| **Loan Pipeline & 50% FOIR Engine** | Product-aware lending pipeline (Home, Personal, Auto, Business, Gold) with automatic EMI calculation and Fixed Obligation to Income Ratio (`FOIR <= 50%`) eligibility checks. | Prevents over-leveraged lending and automates underwriting pre-checks before proposals reach credit review. |
+| **Maker-Checker Approval Workflow** | Sales RM (Maker) submits deals (`SUBMITTED_FOR_APPROVAL`); Manager/Admin (Checker) sanctions or rejects with formal notes. Enforces **Maker ≠ Checker (`403`)** and **Rejected KYC blocks approval (`400`)**. | Mandatory RBI operational risk control (Separation of Duties) to stop unauthorized or fraudulent self-approvals. |
+| **Support Tickets & Auto-SLA Engine** | Dedicated complaint helpdesk with priority-based automated SLA countdowns (`URGENT` 24h, `HIGH` 48h, `MEDIUM` 72h, `LOW` 5d), breach alerts, and resolution audit notes. | Ensures timely grievance redressal aligned with Banking Ombudsman timelines and prevents missed customer complaints. |
+| **Immutable Regulatory Audit Trail** | Admin-only chronological log of logins, KYC decisions, deal approvals, role changes, and bulk imports. `PUT`, `PATCH`, and `DELETE` endpoints are strictly blocked (`403 Forbidden`). | Financial regulators require tamper-evident, append-only logs for forensic inspection and compliance audits. |
+| **Granular Role Governance** | Admin can Create, Disable/Enable, and Permanently Delete users (safely preserving related records); Manager can Create & Disable non-Admin team members; Sales RM has strict own-data isolation. | Reflects real branch hierarchy where managers onboard/suspend branch staff while destructive actions remain Admin-only. |
+
+---
+
+## 🚀 Sprint 2 — Commercial & SaaS-Ready Client Features
+
+| Feature | What Was Built | Why It Was Added (Commercial & UX Reason) |
+|---|---|---|
+| **Bulk Lead CSV Import (Duplicate Protected)** | Upload up to 500 leads in a single `.csv` batch (`POST /leads/bulk-import`) with downloadable sample template, RM email mapping, and automatic duplicate email/phone detection. | Loan DSAs, NBFCs, and agencies receive hundreds of leads daily in spreadsheets — manual one-by-one entry blocks real-world adoption, while duplicate checks keep the CRM clean. |
+| **1-Click Official Loan Sanction Letter PDF** | Pure-Node PDF 1.4 generator (`GET /deals/:id/sanction-letter`) producing a branded A4 TrustBank Loan Sanction Letter with EMI summary, FOIR verdict, RBI clauses, signatory block, and SHA-256 verification hash (restricted to `APPROVED`/`WON` deals). | Clients need an immediate, official, shareable sanction document after approval. Zero-dependency PDF generation avoids heavy headless browsers so it runs in `<5ms` on low-RAM cloud tiers. |
+| **Interactive EMI & 50% FOIR Calculator** | Dedicated **EMI Calculator** page with loan product presets, live sliders (Amount, Rate, Tenure, Income, Existing EMIs), Principal vs. Interest ratio bar, RBI 50% FOIR gauge, Max Eligible Loan calculation, and Year-by-Year Amortization CSV export. | Equips Relationship Managers to counsel customers live during branch meetings or calls and instantly quote accurate EMIs and safe sanction limits. |
+| **Live In-App Notification Center** | Database-backed `Notification` system (`/notifications`) with top-navbar Bell dropdown, unread red counter, auto-polling, click-to-navigate, and automatic alerts on lead assignment, deal submission, sanction approval/rejection, and KYC verification. | Removes manual follow-up friction between RMs and Managers — Checkers are immediately alerted when deals await sanction, and Makers know the moment a deal or KYC is decided. |
+
+---
+
+## 🛡️ Production Engineering Hardening (5 Enterprise Pillars)
+
+| Pillar | What Was Implemented | Why It Was Engineered (Production Readiness Reason) |
+|---|---|---|
+| **1. PostgreSQL Ready + Safe Production Seed** | Added `schema.postgresql.prisma`, idempotent `seed-admin.js`, and auto-detecting `scripts/build.js` + `.env.example` templates. | SQLite resets on ephemeral cloud restarts and cannot scale for concurrent teams. Auto-detection lets local dev stay zero-config while production flips to Neon/Supabase/Render PostgreSQL without losing live client data on redeploys. |
+| **2. Private Cloud File Storage (S3 / R2) + Signed URLs** | Built `storageService.js` supporting AWS S3 / Cloudflare R2 (SigV4) and local HMAC-signed fallback; removed public `/uploads` exposure; added 5-minute expiring download URLs (`GET /kyc/documents/:id/download-url`) and strict MIME allowlist (`PDF/JPG/PNG/WEBP`). | Storing raw KYC files publicly leaks sensitive citizen identity proofs. Short-lived signed URLs ensure only authenticated, authorized staff can view KYC files, and MIME filtering blocks malicious script uploads. |
+| **3. Bank-Grade Security & Auth Hardening** | **AES-256-GCM** encryption at rest for PAN/Aadhaar numbers (`cryptoUtil.js`), **5-attempt Account Lockout** (`423 Locked` for 15 min), **15-min Access JWT + HttpOnly Refresh Token Rotation** (`/auth/refresh` + silent frontend retry), and **Strict CORS Whitelist**. | Protects sensitive PII even if a database backup is exposed, stops credential-stuffing brute-force attacks, eliminates long-lived token theft risk, and prevents unauthorized third-party browser origins from calling the API. |
+| **4. Observability, Structured Logging & Sentry** | Structured JSON logger (`logger.js`) with `X-Request-Id` tracing & automatic PII/secret redaction, zero-bloat Sentry error reporting (backend & frontend), and live DB readiness probe (`GET /health/ready`). | Production outages cannot be debugged without request tracing and real-time crash alerts. Automatic redaction guarantees passwords, tokens, and PAN/Aadhaar never leak into server logs. |
+| **5. Automated CI/CD Pipeline** | Added `.github/workflows/ci.yml` running dual-schema Prisma validation (SQLite + PostgreSQL), all backend Jest test suites, frontend Vitest suite, and Vite production build on every push & PR. | Prevents broken code or security regressions from ever reaching production deployments automatically. |
 
 ## 🛠️ Tech Stack
 
 | Category | Technologies |
 |---|---|
-| Frontend | React.js, JavaScript |
-| Build Tool | Vite |
-| Styling | Tailwind CSS |
-| Icons | Lucide React |
+| Frontend | React.js, JavaScript, Vite, Tailwind CSS, Lucide React |
 | Backend | Node.js, Express.js |
-| Database | SQLite |
-| ORM | Prisma |
-| Authentication | JWT, bcryptjs |
-| Validation | Zod |
+| Database & ORM | PostgreSQL (Production Ready) / SQLite (Local Dev), Prisma ORM |
+| Storage & PDF | S3 / Cloudflare R2 (SigV4 Signed URLs), Pure-Node PDF 1.4 Generator |
+| Security | AES-256-GCM Encryption, JWT + HttpOnly Refresh Rotation, bcryptjs, Helmet, Rate Limit, Strict CORS, Zod |
+| Observability & CI/CD | Structured JSON Logging (`X-Request-Id`), Sentry Hooks, GitHub Actions CI/CD |
 | Email | Nodemailer |
-| Testing | Jest, Vitest |
+| Testing | Jest + Supertest (13 Backend Suites, 116+ Tests), Vitest + React Testing Library |
 
 ## 📂 Project Structure
 
@@ -167,12 +200,14 @@ npm test
 
 ## 🔐 Security
 
-- Password hashing using bcryptjs.
-- JWT-based authentication.
-- Input validation using Zod.
-- Role-based user access structure.
+- **AES-256-GCM Field-Level Encryption** at rest for sensitive KYC document numbers (PAN, Aadhaar, Passport) with masked API responses.
+- **Short-Lived Access JWT (15m) + HttpOnly Refresh Token Rotation** with server-side revocation on logout and password reset.
+- **Brute-Force Protection**: Express rate limiting + automatic **5-attempt Account Lockout (`423 Locked`)** logged to Audit Trail.
+- **Maker-Checker Compliance Guards**: Strict role separation (`403`) and Rejected-KYC sanction block (`400`).
+- **Private Signed File Access**: 5-minute expiring pre-signed URLs (S3/R2 or HMAC local) + strict MIME allowlist.
+- **HTTP & Input Hardening**: Helmet headers, Strict CORS Origin Whitelist, Zod schema validation, and PII-redacted structured logs.
 
-**Note:** This is a development project and should not be used for handling real banking transactions or sensitive financial data without appropriate security audits and compliance measures.
+**Note:** Before deploying for live regulated financial institutions, complete an independent VAPT (Vulnerability Assessment & Penetration Testing) audit and connect managed PostgreSQL + encrypted cloud object storage using `.env.example`.
 
 ## 🎯 Project Objective
 

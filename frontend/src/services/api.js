@@ -162,6 +162,11 @@ export const api = {
     apiRequest(`/leads/${id}`, {
       method: 'DELETE',
     }),
+  bulkImportLeads: (payload) =>
+    apiRequest('/leads/bulk-import', {
+      method: 'POST',
+      body: payload instanceof FormData ? payload : JSON.stringify(payload),
+    }),
 
   // Deals
   getDeals: (params = {}) => {
@@ -298,6 +303,35 @@ export const api = {
       method: 'PATCH',
       body: JSON.stringify({ rejectionReason }),
     }),
+  downloadSanctionLetter: async (dealId, dealTitle = 'Loan') => {
+    const token = localStorage.getItem('crm_token');
+    const res = await fetch(`${API_BASE_URL}/deals/${dealId}/sanction-letter`, {
+      method: 'GET',
+      credentials: 'include',
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    });
+    if (!res.ok) {
+      const errData = await res.json().catch(() => null);
+      throw new Error(errData?.error || 'Could not generate Sanction Letter PDF');
+    }
+    const blob = await res.blob();
+    const url = window.URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    const cleanTitle = String(dealTitle).replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 32);
+    link.href = url;
+    link.download = `TrustBank_Sanction_Letter_${cleanTitle}.pdf`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.URL.revokeObjectURL(url);
+  },
+
+  // Sprint 2: In-App Notifications
+  getNotifications: () => apiRequest('/notifications'),
+  markNotificationRead: (id) =>
+    apiRequest(`/notifications/${id}/read`, { method: 'PATCH' }),
+  markAllNotificationsRead: () =>
+    apiRequest('/notifications/read-all', { method: 'PATCH' }),
 
   // Phase 2: Complaints / Support Tickets
   getTickets: (params = {}) => {

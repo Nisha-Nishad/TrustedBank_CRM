@@ -8,6 +8,7 @@ const {
   submitDealForApproval,
   approveDeal,
   rejectDeal,
+  downloadSanctionLetter,
   deleteDeal,
 } = require('../controllers/dealController');
 const { authenticateToken, requireRole } = require('../middleware/auth');
@@ -17,6 +18,7 @@ const router = express.Router();
 router.use(authenticateToken);
 
 router.get('/', listDeals);
+router.get('/:id/sanction-letter', downloadSanctionLetter);
 router.get('/:id', getDealById);
 router.post('/', createDeal);
 router.put('/:id', updateDeal);

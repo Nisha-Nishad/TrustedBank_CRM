@@ -12,6 +12,7 @@ import {
   Clock,
   User,
   Calculator,
+  FileDown,
 } from 'lucide-react';
 
 export default function DealsPage({ onNotify }) {
@@ -123,6 +124,15 @@ export default function DealsPage({ onNotify }) {
       await api.submitDealApproval(dealId);
       onNotify?.('Deal submitted for Checker approval!', 'success');
       fetchDeals();
+    } catch (err) {
+      onNotify?.(err.message, 'error');
+    }
+  };
+
+  const handleDownloadSanctionLetter = async (deal) => {
+    try {
+      await api.downloadSanctionLetter(deal.id, deal.title);
+      onNotify?.('Official Sanction Letter PDF downloaded!', 'success');
     } catch (err) {
       onNotify?.(err.message, 'error');
     }
@@ -274,6 +284,16 @@ export default function DealsPage({ onNotify }) {
 
                           {/* Maker-Checker Workflow Action Area */}
                           <div className="pt-2 border-t border-[#F1F5F9] space-y-1.5">
+                            {/* Official Sanction Letter PDF Download for Approved / Won Deals */}
+                            {(deal.approvalStatus === 'APPROVED' || deal.stage === 'APPROVED' || deal.stage === 'WON') && (
+                              <button
+                                onClick={() => handleDownloadSanctionLetter(deal)}
+                                className="w-full flex items-center justify-center gap-1.5 py-1.5 px-2 rounded bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-[10px] font-bold border border-emerald-200 transition"
+                              >
+                                <FileDown className="w-3 h-3" /> Download Sanction PDF
+                              </button>
+                            )}
+
                             {/* Maker Submit Button */}
                             {(deal.approvalStatus === 'DRAFT' || deal.approvalStatus === 'REJECTED') && (
                               <button

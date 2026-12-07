@@ -26,6 +26,7 @@ model User {
   notes             Note[]
   activityLogs      ActivityLog[]
   refreshTokens     RefreshToken[]
+  notifications     Notification[]
 
   // Phase 2 Banking Relations
   verifiedDocuments KycDocument[]
@@ -227,4 +228,21 @@ model ActivityLog {
   @@index([action])
   @@index([createdAt])
   @@map("activity_logs")
+}
+
+model Notification {
+  id         String   @id @default(uuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title      String
+  message    String
+  type       String   @default("SYSTEM") // LEAD_ASSIGNED, DEAL_SUBMITTED, DEAL_APPROVED, DEAL_REJECTED, KYC_VERIFIED, KYC_REJECTED, SLA_ALERT, SYSTEM
+  entityType String?  // LEAD, CUSTOMER, DEAL, TICKET, KYC_DOCUMENT
+  entityId   String?
+  isRead     Boolean  @default(false)
+  createdAt  DateTime @default(now())
+
+  @@index([userId, isRead])
+  @@index([createdAt])
+  @@map("notifications")
 }

@@ -10,6 +10,7 @@ import {
   ShieldCheck,
   ShieldAlert,
   LifeBuoy,
+  Calculator,
   LogOut,
   X,
 } from 'lucide-react';
@@ -27,6 +28,7 @@ export default function Sidebar({
     { id: 'leads', label: 'Leads', icon: User },
     { id: 'customers', label: 'Customers', icon: Users },
     { id: 'deals', label: 'Deals (Pipeline)', icon: MessageSquare },
+    { id: 'emi-calculator', label: 'EMI Calculator', icon: Calculator },
     { id: 'tasks', label: 'Tasks', icon: CheckSquare },
     { id: 'tickets', label: 'Support & Tickets', icon: LifeBuoy },
     { id: 'reports', label: 'Reports', icon: BarChart3 },

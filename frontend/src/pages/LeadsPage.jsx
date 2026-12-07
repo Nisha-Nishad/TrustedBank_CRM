@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { Upload, Download } from 'lucide-react';
 import { api } from '../services/api';
 import Button from '../components/Button';
 import Badge from '../components/Badge';
@@ -14,6 +15,13 @@ export default function LeadsPage({ user, onNotify }) {
   const [statusFilter, setStatusFilter] = useState('');
   const [sourceFilter, setSourceFilter] = useState('');
   const [search, setSearch] = useState('');
+
+  // Bulk CSV Import Modal state
+  const [isImportModalOpen, setIsImportModalOpen] = useState(false);
+  const [csvFile, setCsvFile] = useState(null);
+  const [defaultImportRmId, setDefaultImportRmId] = useState('');
+  const [importLoading, setImportLoading] = useState(false);
+  const [importResult, setImportResult] = useState(null);
 
   // Add Lead Modal state
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -125,6 +133,46 @@ export default function LeadsPage({ user, onNotify }) {
     }
   };
 
+  const handleDownloadSampleCsv = () => {
+    const sample =
+      'Name,Phone,Email,Source,Product Interest,Status,Assigned RM Email\n' +
+      'Aarav Kulkarni,+91 98201 55110,aarav.k@example.com,WEBSITE,Home Loan (₹60 Lakh),NEW,rep1@trustbank.in\n' +
+      'Meera Deshpande,+91 98201 55111,meera.d@example.com,BRANCH,Personal Loan (₹8 Lakh),CONTACTED,rep2@trustbank.in\n';
+    const blob = new Blob([sample], { type: 'text/csv;charset=utf-8;' });
+    const url = window.URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'TrustBank_Bulk_Leads_Template.csv';
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.URL.revokeObjectURL(url);
+  };
+
+  const handleBulkImportSubmit = async (e) => {
+    e.preventDefault();
+    if (!csvFile) {
+      onNotify?.('Please choose a CSV file to import', 'error');
+      return;
+    }
+
+    setImportLoading(true);
+    setImportResult(null);
+    try {
+      const fd = new FormData();
+      fd.append('file', csvFile);
+      if (defaultImportRmId) fd.append('defaultAssignedToId', defaultImportRmId);
+      const res = await api.bulkImportLeads(fd);
+      setImportResult(res);
+      onNotify?.(res.message || 'Bulk import completed!', 'success');
+      fetchLeads();
+    } catch (err) {
+      onNotify?.(err.message, 'error');
+    } finally {
+      setImportLoading(false);
+    }
+  };
+
   const statusBadgeVariant = {
     NEW: 'primary',
     CONTACTED: 'warning',
@@ -138,12 +186,25 @@ export default function LeadsPage({ user, onNotify }) {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <div className="text-xs text-[#64748B]">Pipeline Management &bull; Phase 1</div>
+          <div className="text-xs text-[#64748B]">Pipeline Management &bull; Phase 1 &amp; Sprint 2</div>
           <h2 className="text-lg sm:text-xl font-bold text-[#0F172A]">Leads Management</h2>
         </div>
-        <Button onClick={() => setIsModalOpen(true)} className="w-full sm:w-auto justify-center">
-          + Add New Lead
-        </Button>
+        <div className="flex items-center gap-2 w-full sm:w-auto">
+          <Button
+            variant="secondary"
+            onClick={() => {
+              setImportResult(null);
+              setCsvFile(null);
+              setIsImportModalOpen(true);
+            }}
+            className="flex-1 sm:flex-none justify-center gap-1.5"
+          >
+            <Upload className="w-3.5 h-3.5" /> Import CSV
+          </Button>
+          <Button onClick={() => setIsModalOpen(true)} className="flex-1 sm:flex-none justify-center">
+            + Add New Lead
+          </Button>
+        </div>
       </div>
 
       {/* Filter Bar */}
@@ -375,6 +436,92 @@ export default function LeadsPage({ user, onNotify }) {
           <div className="flex justify-end gap-2 pt-3 border-t border-[#E2E8F0]">
             <Button variant="outline" size="sm" onClick={() => setIsModalOpen(false)}>Cancel</Button>
             <Button type="submit" size="sm" isLoading={formLoading}>Create Lead</Button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* Bulk CSV Import Modal */}
+      <Modal
+        isOpen={isImportModalOpen}
+        onClose={() => setIsImportModalOpen(false)}
+        title="Bulk Lead CSV Import (Duplicate Protected)"
+      >
+        <form onSubmit={handleBulkImportSubmit} className="space-y-4">
+          <div className="bg-blue-50 border border-blue-200 rounded-lg p-3 text-xs text-[#1E3A8A] flex items-center justify-between gap-3">
+            <div>
+              <div className="font-bold">Upload up to 500 leads in one click</div>
+              <div className="text-[11px] text-blue-700">
+                Duplicate emails and phone numbers are automatically detected and skipped.
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={handleDownloadSampleCsv}
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-white border border-blue-300 text-[#0F357E] rounded-lg font-semibold text-[11px] hover:bg-blue-100 shrink-0"
+            >
+              <Download className="w-3.5 h-3.5" /> Sample CSV
+            </button>
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-[#0F172A] mb-1">Select CSV File *</label>
+            <input
+              type="file"
+              accept=".csv,text/csv"
+              required
+              onChange={(e) => setCsvFile(e.target.files?.[0] || null)}
+              className="w-full border border-[#CBD5E1] rounded-lg px-3 py-2 text-xs bg-white"
+            />
+          </div>
+
+          {!isSalesRep && (
+            <div>
+              <label className="block text-xs font-semibold text-[#0F172A] mb-1">
+                Default Assigned RM (if not specified in CSV)
+              </label>
+              <select
+                value={defaultImportRmId}
+                onChange={(e) => setDefaultImportRmId(e.target.value)}
+                className="w-full border border-[#CBD5E1] rounded-lg px-3 py-2 text-xs bg-white"
+              >
+                <option value="">-- Leave Unassigned --</option>
+                {rms.map((rm) => (
+                  <option key={rm.id} value={rm.id}>
+                    {rm.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+
+          {importResult && (
+            <div className="space-y-2 pt-2 border-t border-[#E2E8F0]">
+              <div className="grid grid-cols-3 gap-2 text-center text-xs">
+                <div className="bg-emerald-50 border border-emerald-200 rounded-lg p-2">
+                  <div className="font-bold text-emerald-700 text-base">{importResult.importedCount}</div>
+                  <div className="text-[10px] text-emerald-700">Imported</div>
+                </div>
+                <div className="bg-amber-50 border border-amber-200 rounded-lg p-2">
+                  <div className="font-bold text-amber-700 text-base">{importResult.duplicateCount}</div>
+                  <div className="text-[10px] text-amber-700">Duplicates Skipped</div>
+                </div>
+                <div className="bg-rose-50 border border-rose-200 rounded-lg p-2">
+                  <div className="font-bold text-rose-700 text-base">{importResult.errorCount}</div>
+                  <div className="text-[10px] text-rose-700">Invalid Rows</div>
+                </div>
+              </div>
+              {importResult.skippedDuplicates?.length > 0 && (
+                <div className="text-[11px] bg-amber-50/70 p-2 rounded border border-amber-200 max-h-24 overflow-y-auto">
+                  <strong>Skipped Duplicates:</strong>{' '}
+                  {importResult.skippedDuplicates.map((d) => `${d.name} (${d.reason})`).join(', ')}
+                </div>
+              )}
+            </div>
+          )}
+
+          <div className="flex justify-end gap-2 pt-3 border-t border-[#E2E8F0]">
+            <Button variant="outline" size="sm" onClick={() => setIsImportModalOpen(false)}>Close</Button>
+            <Button type="submit" size="sm" isLoading={importLoading}>Run Bulk Import</Button>
           </div>
         </form>
       </Modal>

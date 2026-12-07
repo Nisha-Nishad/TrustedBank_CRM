@@ -8,6 +8,7 @@ async function main() {
   const now = Date.now();
 
   // 1. Clean all tables in proper cascade order
+  await prisma.notification.deleteMany();
   await prisma.refreshToken.deleteMany();
   await prisma.activityLog.deleteMany();
   await prisma.note.deleteMany();

@@ -3,6 +3,7 @@ const prisma = require('../config/db');
 const { z } = require('zod');
 const { encrypt, decrypt } = require('../utils/cryptoUtil');
 const storageService = require('../services/storageService');
+const { createNotification } = require('../services/notificationService');
 
 // Masking helper for sensitive ID numbers (Aadhaar, PAN)
 function maskDocumentNumber(docType, num) {
@@ -285,6 +286,17 @@ async function verifyDocument(req, res, next) {
       },
     });
 
+    if (document.customer.createdById && document.customer.createdById !== req.user.id) {
+      await createNotification({
+        userId: document.customer.createdById,
+        title: 'KYC Document Verified',
+        message: `${req.user.name} verified ${document.documentType} for ${document.customer.name}. Overall KYC: ${newOverallStatus}.`,
+        type: 'KYC_VERIFIED',
+        entityType: 'CUSTOMER',
+        entityId: document.customerId,
+      });
+    }
+
     return res.json({
       message: 'Document verified successfully',
       document: formatSafeDocument(updatedDoc),
@@ -344,6 +356,17 @@ async function rejectDocument(req, res, next) {
         details: `Rejected ${document.documentType} for ${document.customer.name}: ${rejectionReason}`,
       },
     });
+
+    if (document.customer.createdById && document.customer.createdById !== req.user.id) {
+      await createNotification({
+        userId: document.customer.createdById,
+        title: 'KYC Document Rejected',
+        message: `${req.user.name} rejected ${document.documentType} for ${document.customer.name}: ${rejectionReason}`,
+        type: 'KYC_REJECTED',
+        entityType: 'CUSTOMER',
+        entityId: document.customerId,
+      });
+    }
 
     return res.json({
       message: 'Document marked as rejected',

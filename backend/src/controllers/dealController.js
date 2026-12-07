@@ -1,5 +1,7 @@
 const { z } = require('zod');
 const prisma = require('../config/db');
+const { generateSanctionLetterPdf } = require('../utils/sanctionPdfGenerator');
+const { createNotification, notifyRoles } = require('../services/notificationService');
 
 const VALID_STAGES = [
   'NEW',
@@ -394,6 +396,19 @@ async function submitDealForApproval(req, res, next) {
       },
     });
 
+    // Notify Branch Managers & Admins (Checkers)
+    await notifyRoles(
+      ['MANAGER', 'ADMIN'],
+      {
+        title: 'Loan Sanction Review Pending',
+        message: `${req.user.name} submitted "${deal.title}" (₹${deal.amount.toLocaleString('en-IN')}) for Checker approval.`,
+        type: 'DEAL_SUBMITTED',
+        entityType: 'DEAL',
+        entityId: id,
+      },
+      req.user.id
+    );
+
     return res.json({
       message: 'Deal submitted for manager credit approval successfully',
       deal: updatedDeal,
@@ -464,6 +479,18 @@ async function approveDeal(req, res, next) {
       },
     });
 
+    // Notify Maker RM that loan has been sanctioned
+    if (deal.ownerId && deal.ownerId !== req.user.id) {
+      await createNotification({
+        userId: deal.ownerId,
+        title: 'Loan Deal Sanctioned!',
+        message: `${req.user.name} approved "${deal.title}" (₹${deal.amount.toLocaleString('en-IN')}). Sanction Letter PDF is ready.`,
+        type: 'DEAL_APPROVED',
+        entityType: 'DEAL',
+        entityId: id,
+      });
+    }
+
     return res.json({
       message: 'Deal sanctioned and approved successfully',
       deal: approvedDeal,
@@ -528,10 +555,77 @@ async function rejectDeal(req, res, next) {
       },
     });
 
+    // Notify Maker RM that deal was rejected
+    if (deal.ownerId && deal.ownerId !== req.user.id) {
+      await createNotification({
+        userId: deal.ownerId,
+        title: 'Loan Deal Rejected',
+        message: `${req.user.name} rejected "${deal.title}". Reason: ${reason}`,
+        type: 'DEAL_REJECTED',
+        entityType: 'DEAL',
+        entityId: id,
+      });
+    }
+
     return res.json({
       message: 'Deal rejected by credit authority',
       deal: rejectedDeal,
     });
+  } catch (err) {
+    next(err);
+  }
+}
+
+// Sprint 2: Official Loan Sanction Letter PDF Generator
+async function downloadSanctionLetter(req, res, next) {
+  try {
+    const { id } = req.params;
+
+    const deal = await prisma.deal.findUnique({
+      where: { id },
+      include: {
+        customer: true,
+        owner: { select: { id: true, name: true, email: true, role: true } },
+        approvedBy: { select: { id: true, name: true, email: true, role: true } },
+      },
+    });
+
+    if (!deal) {
+      return res.status(404).json({ error: 'Deal not found' });
+    }
+
+    if (req.user.role === 'SALES_REP' && deal.ownerId !== req.user.id) {
+      return res.status(403).json({ error: 'Forbidden: You can only download sanction letters for your own deals' });
+    }
+
+    const isSanctioned =
+      deal.approvalStatus === 'APPROVED' ||
+      deal.stage === 'APPROVED' ||
+      deal.stage === 'WON';
+
+    if (!isSanctioned) {
+      return res.status(400).json({
+        error: 'Sanction Letter is only available for APPROVED or WON loan deals.',
+      });
+    }
+
+    const pdfBuffer = generateSanctionLetterPdf(deal);
+    const safeFilename = `TrustBank_Sanction_Letter_${deal.id.slice(0, 8).toUpperCase()}.pdf`;
+
+    await prisma.activityLog.create({
+      data: {
+        userId: req.user.id,
+        action: 'SANCTION_LETTER_DOWNLOAD',
+        entityType: 'DEAL',
+        entityId: deal.id,
+        details: `Generated official Sanction Letter PDF for "${deal.title}"`,
+      },
+    }).catch(() => {});
+
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `attachment; filename="${safeFilename}"`);
+    res.setHeader('Content-Length', pdfBuffer.length);
+    return res.send(pdfBuffer);
   } catch (err) {
     next(err);
   }
@@ -582,5 +676,6 @@ module.exports = {
   submitDealForApproval,
   approveDeal,
   rejectDeal,
+  downloadSanctionLetter,
   deleteDeal,
 };

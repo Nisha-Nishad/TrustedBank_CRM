@@ -20,9 +20,10 @@ const reportRoutes = require('./routes/reportRoutes');
 const settingsRoutes = require('./routes/settingsRoutes');
 const searchRoutes = require('./routes/searchRoutes');
 
-// Phase 2: KYC & Support Tickets Routes
+// Phase 2 & Sprint 2 Routes
 const kycRoutes = require('./routes/kycRoutes');
 const ticketRoutes = require('./routes/ticketRoutes');
+const notificationRoutes = require('./routes/notificationRoutes');
 
 initProcessMonitoring();
 
@@ -114,9 +115,10 @@ app.use('/reports', reportRoutes);
 app.use('/settings', settingsRoutes);
 app.use('/search', searchRoutes);
 
-// Phase 2 Routes
+// Phase 2 & Sprint 2 Routes
 app.use('/kyc', kycRoutes);
 app.use('/tickets', ticketRoutes);
+app.use('/notifications', notificationRoutes);
 
 // Global 404 handler
 app.use((req, res) => {
