@@ -7,6 +7,7 @@ import { api } from '../services/api';
 export default function LoginPage({ onLoginSuccess }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [selectedRole, setSelectedRole] = useState('ADMIN');
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState('');
@@ -282,8 +283,47 @@ export default function LoginPage({ onLoginSuccess }) {
           </form>
         )}
 
+        {/* Role Access Selector (UI Only - No Pre-filled Credentials) */}
+        <div className="mt-6 pt-5 border-t border-[#E2E8F0] text-xs">
+          <div className="font-bold text-[#0F172A] mb-2 flex items-center justify-between">
+            <span>Select Portal Role:</span>
+            <span className="text-[10px] text-[#64748B]">Role-Based Access</span>
+          </div>
+          <div className="grid grid-cols-3 gap-2">
+            {[
+              { id: 'ADMIN', label: '👑 Admin' },
+              { id: 'MANAGER', label: '👔 Manager' },
+              { id: 'SALES_REP', label: '💼 RM' },
+            ].map((role) => {
+              const isActive = selectedRole === role.id;
+              return (
+                <button
+                  key={role.id}
+                  type="button"
+                  onClick={() => {
+                    setSelectedRole(role.id);
+                    setError('');
+                    setSuccessAlert('');
+                  }}
+                  className={`px-2 py-1.5 rounded-lg border text-[11px] text-center truncate transition cursor-pointer ${
+                    isActive
+                      ? 'border-[#1E3A8A] bg-[#EFF6FF] font-bold text-[#1E3A8A]'
+                      : 'border-[#CBD5E1] font-semibold text-[#0F172A] hover:bg-[#F1F5F9]'
+                  }`}
+                >
+                  {role.label}
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="mt-2 text-[10px] text-[#64748B] text-center">
+            Enter your assigned email &amp; password to sign in to your role portal
+          </div>
+        </div>
+
         {/* Security Notice */}
-        <div className="mt-6 pt-4 border-t border-[#E2E8F0] text-center text-[10px] text-[#94A3B8] flex items-center justify-center gap-1.5">
+        <div className="mt-5 text-center text-[10px] text-[#94A3B8] flex items-center justify-center gap-1.5">
           <Shield className="w-3.5 h-3.5 text-[#16A34A]" />
           <span>Bank-grade 256-bit SSL &bull; Strict Role-Based Access Control</span>
         </div>
