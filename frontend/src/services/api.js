@@ -1,18 +1,63 @@
 const API_BASE_URL = (import.meta.env.VITE_API_URL || 'http://localhost:5000').replace(/\/+$/, '');
 
-export async function apiRequest(endpoint, options = {}) {
+let refreshPromise = null;
+
+async function attemptTokenRefresh() {
+  if (!refreshPromise) {
+    refreshPromise = fetch(`${API_BASE_URL}/auth/refresh`, {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+    })
+      .then(async (res) => {
+        if (!res.ok) return null;
+        const data = await res.json().catch(() => null);
+        if (data?.token) {
+          localStorage.setItem('crm_token', data.token);
+          if (data.user) {
+            localStorage.setItem('crm_user', JSON.stringify(data.user));
+          }
+          return data.token;
+        }
+        return null;
+      })
+      .catch(() => null)
+      .finally(() => {
+        refreshPromise = null;
+      });
+  }
+  return refreshPromise;
+}
+
+export async function apiRequest(endpoint, options = {}, _retried = false) {
   const token = localStorage.getItem('crm_token');
+  const isFormData = options.body instanceof FormData;
 
   const headers = {
-    'Content-Type': 'application/json',
+    ...(isFormData ? {} : { 'Content-Type': 'application/json' }),
     ...(token ? { Authorization: `Bearer ${token}` } : {}),
     ...options.headers,
   };
 
   const response = await fetch(`${API_BASE_URL}${endpoint}`, {
     ...options,
+    credentials: 'include',
     headers,
   });
+
+  // Silent Refresh Token Rotation when short-lived Access Token expires
+  if (
+    response.status === 401 &&
+    !_retried &&
+    token &&
+    !endpoint.startsWith('/auth/login') &&
+    !endpoint.startsWith('/auth/refresh')
+  ) {
+    const newToken = await attemptTokenRefresh();
+    if (newToken) {
+      return apiRequest(endpoint, options, true);
+    }
+  }
 
   const data = await response.json().catch(() => null);
 
@@ -33,6 +78,7 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ email, password }),
     }),
+  refreshSession: () => attemptTokenRefresh(),
   forgotPassword: (email) =>
     apiRequest('/auth/forgot-password', {
       method: 'POST',
@@ -45,6 +91,10 @@ export const api = {
     }),
   getMe: () => apiRequest('/auth/me'),
   logout: () => {
+    fetch(`${API_BASE_URL}/auth/logout`, {
+      method: 'POST',
+      credentials: 'include',
+    }).catch(() => {});
     localStorage.removeItem('crm_token');
     localStorage.removeItem('crm_user');
   },
@@ -211,13 +261,14 @@ export const api = {
   // Global Search
   search: (query) => apiRequest(`/search?q=${encodeURIComponent(query)}`),
 
-  // Phase 2: KYC Module
+  // Phase 2: KYC Module (with Signed Download URL & Multipart Upload support)
   getKycDocuments: (customerId) => apiRequest(`/kyc/customers/${customerId}/documents`),
   addKycDocument: (customerId, docData) =>
     apiRequest(`/kyc/customers/${customerId}/documents`, {
       method: 'POST',
-      body: JSON.stringify(docData),
+      body: docData instanceof FormData ? docData : JSON.stringify(docData),
     }),
+  getKycDownloadUrl: (docId) => apiRequest(`/kyc/documents/${docId}/download-url`),
   verifyKycDocument: (docId) =>
     apiRequest(`/kyc/documents/${docId}/verify`, {
       method: 'PATCH',

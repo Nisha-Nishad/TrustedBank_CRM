@@ -2,36 +2,42 @@ const express = require('express');
 const router = express.Router();
 const multer = require('multer');
 const path = require('path');
-const fs = require('fs');
 const { authenticateToken, requireRole } = require('../middleware/auth');
 const kycController = require('../controllers/kycController');
 
-// Ensure upload directory exists
-const uploadDir = path.join(__dirname, '../../uploads/kyc');
-if (!fs.existsSync(uploadDir)) {
-  fs.mkdirSync(uploadDir, { recursive: true });
-}
+const ALLOWED_MIME_TYPES = new Set([
+  'application/pdf',
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+]);
 
-const storage = multer.diskStorage({
-  destination: (req, file, cb) => cb(null, uploadDir),
-  filename: (req, file, cb) => {
-    const ext = path.extname(file.originalname);
-    const uniqueName = `kyc_${Date.now()}_${Math.round(Math.random() * 1e9)}${ext}`;
-    cb(null, uniqueName);
+const ALLOWED_EXTENSIONS = new Set(['.pdf', '.jpg', '.jpeg', '.png', '.webp']);
+
+const upload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 5 * 1024 * 1024 }, // 5 MB max
+  fileFilter: (req, file, cb) => {
+    const ext = path.extname(file.originalname || '').toLowerCase();
+    if (!ALLOWED_MIME_TYPES.has(file.mimetype) || !ALLOWED_EXTENSIONS.has(ext)) {
+      const err = new Error('Invalid file type. Only PDF, JPG, PNG, and WEBP KYC documents are permitted.');
+      err.status = 400;
+      return cb(err);
+    }
+    cb(null, true);
   },
 });
 
-const upload = multer({
-  storage,
-  limits: { fileSize: 5 * 1024 * 1024 }, // 5 MB limit
-});
+// Expiring HMAC-signed local file download endpoint (no static unauthenticated /uploads exposure)
+router.get('/files/:token', kycController.serveSignedLocalFile);
 
-// All KYC routes require valid authentication
+// All other KYC routes require valid authentication
 router.use(authenticateToken);
 
 // Customer KYC Document Endpoints
 router.get('/customers/:customerId/documents', kycController.getCustomerDocuments);
 router.post('/customers/:customerId/documents', upload.single('file'), kycController.addCustomerDocument);
+router.get('/documents/:id/download-url', kycController.getDocumentDownloadUrl);
 
 // Verification Endpoints (Manager & Admin only)
 router.patch('/documents/:id/verify', requireRole('ADMIN', 'MANAGER'), kycController.verifyDocument);

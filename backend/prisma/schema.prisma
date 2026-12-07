@@ -8,14 +8,16 @@ datasource db {
 }
 
 model User {
-  id           String        @id @default(uuid())
-  name         String
-  email        String        @unique
-  passwordHash String
-  role         String        @default("SALES_REP") // ADMIN, MANAGER, SALES_REP
-  isActive     Boolean       @default(true)
-  createdAt    DateTime      @default(now())
-  updatedAt    DateTime      @updatedAt
+  id                  String    @id @default(uuid())
+  name                String
+  email               String    @unique
+  passwordHash        String
+  role                String    @default("SALES_REP") // ADMIN, MANAGER, SALES_REP
+  isActive            Boolean   @default(true)
+  failedLoginAttempts Int       @default(0)
+  lockedUntil         DateTime?
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
 
   createdCustomers  Customer[]
   assignedLeads     Lead[]
@@ -23,6 +25,7 @@ model User {
   assignedTasks     Task[]
   notes             Note[]
   activityLogs      ActivityLog[]
+  refreshTokens     RefreshToken[]
 
   // Phase 2 Banking Relations
   verifiedDocuments KycDocument[]
@@ -31,6 +34,21 @@ model User {
   createdTickets    Ticket[]      @relation("CreatedTickets")
 
   @@map("users")
+}
+
+model RefreshToken {
+  id        String    @id @default(uuid())
+  tokenHash String    @unique
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  revokedAt DateTime?
+  userAgent String?
+  ipAddress String?
+  createdAt DateTime  @default(now())
+
+  @@index([userId])
+  @@map("refresh_tokens")
 }
 
 model Customer {

@@ -1,5 +1,8 @@
+const fs = require('fs');
 const prisma = require('../config/db');
 const { z } = require('zod');
+const { encrypt, decrypt } = require('../utils/cryptoUtil');
+const storageService = require('../services/storageService');
 
 // Masking helper for sensitive ID numbers (Aadhaar, PAN)
 function maskDocumentNumber(docType, num) {
@@ -16,6 +19,23 @@ function maskDocumentNumber(docType, num) {
   }
   // Default: show first 2 and last 4
   return `${clean.slice(0, 2)}****${clean.slice(-4)}`;
+}
+
+// Decrypts stored PII safely, masks it, and ensures raw/ciphertext never leaks in API output
+function formatSafeDocument(doc) {
+  let plainNumber = '';
+  try {
+    plainNumber = decrypt(doc.documentNumber);
+  } catch {
+    plainNumber = '****';
+  }
+  const maskedNumber = maskDocumentNumber(doc.documentType, plainNumber);
+  return {
+    ...doc,
+    documentNumber: maskedNumber,
+    maskedNumber,
+    hasFile: Boolean(doc.fileUrl),
+  };
 }
 
 // Recalculate customer's overall KYC status
@@ -71,7 +91,6 @@ async function getCustomerDocuments(req, res, next) {
       return res.status(404).json({ error: 'Customer not found' });
     }
 
-    // Role isolation check for Sales Rep
     if (req.user.role === 'SALES_REP' && customer.createdById !== req.user.id) {
       return res.status(403).json({ error: 'Forbidden: You can only view documents for your own customers' });
     }
@@ -86,11 +105,7 @@ async function getCustomerDocuments(req, res, next) {
       orderBy: { createdAt: 'desc' },
     });
 
-    // Mask document numbers for standard view unless explicitly unmasked
-    const maskedDocs = documents.map((doc) => ({
-      ...doc,
-      maskedNumber: maskDocumentNumber(doc.documentType, doc.documentNumber),
-    }));
+    const maskedDocs = documents.map(formatSafeDocument);
 
     return res.json({
       customerId,
@@ -102,7 +117,7 @@ async function getCustomerDocuments(req, res, next) {
   }
 }
 
-// Add a new KYC document
+// Add a new KYC document (AES-256-GCM encrypted number + S3/R2 or local private storage)
 async function addCustomerDocument(req, res, next) {
   try {
     const { customerId } = req.params;
@@ -127,17 +142,26 @@ async function addCustomerDocument(req, res, next) {
       return res.status(403).json({ error: 'Forbidden: You can only upload documents for your own customers' });
     }
 
-    let fileUrl = req.body.fileUrl;
+    let storedFileKey = req.body.fileUrl || null;
     if (req.file) {
-      fileUrl = `/uploads/kyc/${req.file.filename}`;
+      const uploaded = await storageService.uploadFile({
+        buffer: req.file.buffer,
+        originalName: req.file.originalname,
+        mimeType: req.file.mimetype,
+        folder: 'kyc',
+      });
+      storedFileKey = uploaded.fileKey;
     }
+
+    // Encrypt sensitive document number at rest with AES-256-GCM
+    const encryptedNumber = encrypt(parseResult.data.documentNumber.trim());
 
     const newDoc = await prisma.kycDocument.create({
       data: {
         customerId,
         documentType: parseResult.data.documentType,
-        documentNumber: parseResult.data.documentNumber.trim(),
-        fileUrl: fileUrl || null,
+        documentNumber: encryptedNumber,
+        fileUrl: storedFileKey,
         status: 'PENDING',
       },
     });
@@ -156,11 +180,61 @@ async function addCustomerDocument(req, res, next) {
 
     return res.status(201).json({
       message: 'KYC document registered successfully',
-      document: {
-        ...newDoc,
-        maskedNumber: maskDocumentNumber(newDoc.documentType, newDoc.documentNumber),
-      },
+      document: formatSafeDocument(newDoc),
     });
+  } catch (err) {
+    next(err);
+  }
+}
+
+// Generate short-lived (5-min) expiring signed download URL for private KYC document
+async function getDocumentDownloadUrl(req, res, next) {
+  try {
+    const { id } = req.params;
+
+    const document = await prisma.kycDocument.findUnique({
+      where: { id },
+      include: { customer: true },
+    });
+
+    if (!document) {
+      return res.status(404).json({ error: 'KYC document not found' });
+    }
+
+    if (req.user.role === 'SALES_REP' && document.customer.createdById !== req.user.id) {
+      return res.status(403).json({ error: 'Forbidden: You can only download documents for your own customers' });
+    }
+
+    if (!document.fileUrl) {
+      return res.status(404).json({ error: 'No uploaded file attached to this KYC record' });
+    }
+
+    const baseUrl = `${req.protocol}://${req.get('host')}`;
+    const signed = storageService.getSignedDownloadUrl(document.fileUrl, baseUrl);
+
+    return res.json({
+      documentId: document.id,
+      downloadUrl: signed.url,
+      expiresInSeconds: signed.expiresIn,
+      storageProvider: signed.provider,
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+
+// Stream locally stored KYC file only when valid unexpired HMAC token is presented
+async function serveSignedLocalFile(req, res, next) {
+  try {
+    const { token } = req.params;
+    const verified = storageService.verifyLocalFileToken(token);
+
+    if (!verified || !fs.existsSync(verified.absolutePath)) {
+      return res.status(403).json({ error: 'Invalid or expired document download link' });
+    }
+
+    res.setHeader('Cache-Control', 'no-store, private');
+    return res.sendFile(verified.absolutePath);
   } catch (err) {
     next(err);
   }
@@ -171,7 +245,6 @@ async function verifyDocument(req, res, next) {
   try {
     const { id } = req.params;
 
-    // Strict role check: Sales Rep cannot verify KYC documents
     if (req.user.role === 'SALES_REP') {
       return res.status(403).json({ error: 'Forbidden: Only Managers or Admins can verify KYC documents' });
     }
@@ -214,10 +287,7 @@ async function verifyDocument(req, res, next) {
 
     return res.json({
       message: 'Document verified successfully',
-      document: {
-        ...updatedDoc,
-        maskedNumber: maskDocumentNumber(updatedDoc.documentType, updatedDoc.documentNumber),
-      },
+      document: formatSafeDocument(updatedDoc),
       overallKycStatus: newOverallStatus,
     });
   } catch (err) {
@@ -277,10 +347,7 @@ async function rejectDocument(req, res, next) {
 
     return res.json({
       message: 'Document marked as rejected',
-      document: {
-        ...updatedDoc,
-        maskedNumber: maskDocumentNumber(updatedDoc.documentType, updatedDoc.documentNumber),
-      },
+      document: formatSafeDocument(updatedDoc),
       overallKycStatus: newOverallStatus,
     });
   } catch (err) {
@@ -288,7 +355,7 @@ async function rejectDocument(req, res, next) {
   }
 }
 
-// Delete document record
+// Delete document record & stored file
 async function deleteDocument(req, res, next) {
   try {
     const { id } = req.params;
@@ -306,6 +373,10 @@ async function deleteDocument(req, res, next) {
       return res.status(403).json({ error: 'Forbidden: Cannot delete documents of other users' });
     }
 
+    if (document.fileUrl) {
+      await storageService.deleteFile(document.fileUrl);
+    }
+
     await prisma.kycDocument.delete({ where: { id } });
     const newOverallStatus = await recalculateCustomerKycStatus(document.customerId);
 
@@ -321,6 +392,8 @@ async function deleteDocument(req, res, next) {
 module.exports = {
   getCustomerDocuments,
   addCustomerDocument,
+  getDocumentDownloadUrl,
+  serveSignedLocalFile,
   verifyDocument,
   rejectDocument,
   deleteDocument,

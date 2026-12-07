@@ -2,6 +2,7 @@ const express = require('express');
 const rateLimit = require('express-rate-limit');
 const {
   login,
+  refreshSession,
   forgotPassword,
   resetPassword,
   logout,
@@ -14,7 +15,7 @@ const router = express.Router();
 // Bank-grade security rate limiter on login endpoint
 const loginLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  max: process.env.NODE_ENV === 'test' ? 100 : 10,
+  max: process.env.NODE_ENV === 'test' ? 200 : 15,
   message: { error: 'Too many login attempts. Account temporarily locked for 15 minutes per security compliance.' },
   standardHeaders: true,
   legacyHeaders: false,
@@ -30,9 +31,10 @@ const strictTestLimiter = rateLimit({
 });
 
 router.post('/login', loginLimiter, login);
+router.post('/refresh', refreshSession);
 router.post('/forgot-password', forgotPassword);
 router.post('/reset-password', resetPassword);
-router.post('/logout', authenticateToken, logout);
+router.post('/logout', logout);
 router.get('/me', authenticateToken, getMe);
 router.get('/test-rate-limit', strictTestLimiter, (req, res) => res.json({ status: 'ok' }));
 

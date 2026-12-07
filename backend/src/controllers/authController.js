@@ -2,8 +2,23 @@ const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const { z } = require('zod');
 const prisma = require('../config/db');
-const { generateToken, JWT_SECRET } = require('../middleware/auth');
+const {
+  generateToken,
+  generateRefreshToken,
+  parseCookies,
+  setRefreshTokenCookie,
+  clearRefreshTokenCookie,
+  JWT_SECRET,
+  JWT_EXPIRES_IN,
+  REFRESH_TOKEN_TTL_DAYS,
+  REFRESH_COOKIE_NAME,
+} = require('../middleware/auth');
+const { sha256 } = require('../utils/cryptoUtil');
+const { logger } = require('../utils/logger');
 const { sendPasswordResetEmail } = require('../services/emailService');
+
+const MAX_FAILED_LOGINS = parseInt(process.env.MAX_FAILED_LOGINS || '5', 10);
+const LOCKOUT_MINUTES = parseInt(process.env.LOCKOUT_MINUTES || '15', 10);
 
 const loginSchema = z.object({
   email: z.string().email('Invalid email address format'),
@@ -18,6 +33,25 @@ const resetPasswordSchema = z.object({
   token: z.string().min(1, 'Reset token is required'),
   newPassword: z.string().min(6, 'New password must have at least 6 characters'),
 });
+
+async function issueSessionTokens(user, req, res) {
+  const accessToken = generateToken(user);
+  const rawRefreshToken = generateRefreshToken();
+  const expiresAt = new Date(Date.now() + REFRESH_TOKEN_TTL_DAYS * 24 * 60 * 60 * 1000);
+
+  await prisma.refreshToken.create({
+    data: {
+      tokenHash: sha256(rawRefreshToken),
+      userId: user.id,
+      expiresAt,
+      userAgent: (req.headers['user-agent'] || '').slice(0, 255),
+      ipAddress: req.ip || null,
+    },
+  });
+
+  setRefreshTokenCookie(res, rawRefreshToken);
+  return { accessToken, rawRefreshToken, expiresAt };
+}
 
 async function login(req, res, next) {
   try {
@@ -43,12 +77,58 @@ async function login(req, res, next) {
       return res.status(403).json({ error: 'Account is deactivated. Contact Admin.' });
     }
 
+    // Account Lockout Check
+    if (user.lockedUntil && user.lockedUntil > new Date()) {
+      const minutesLeft = Math.ceil((user.lockedUntil.getTime() - Date.now()) / 60000);
+      return res.status(423).json({
+        error: `Account temporarily locked due to multiple failed login attempts. Try again in ${minutesLeft} minute(s).`,
+        lockedUntil: user.lockedUntil,
+      });
+    }
+
     const isMatch = await bcrypt.compare(password, user.passwordHash);
     if (!isMatch) {
+      const nextAttempts = (user.failedLoginAttempts || 0) + 1;
+      const shouldLock = nextAttempts >= MAX_FAILED_LOGINS;
+      const lockUntil = shouldLock ? new Date(Date.now() + LOCKOUT_MINUTES * 60 * 1000) : null;
+
+      await prisma.user.update({
+        where: { id: user.id },
+        data: {
+          failedLoginAttempts: shouldLock ? 0 : nextAttempts,
+          lockedUntil: lockUntil,
+        },
+      });
+
+      if (shouldLock) {
+        await prisma.activityLog.create({
+          data: {
+            userId: user.id,
+            action: 'ACCOUNT_LOCKED',
+            entityType: 'USER',
+            entityId: user.id,
+            details: `Account locked for ${LOCKOUT_MINUTES} minutes after ${MAX_FAILED_LOGINS} failed login attempts`,
+          },
+        }).catch(() => {});
+
+        return res.status(423).json({
+          error: `Too many failed login attempts (${MAX_FAILED_LOGINS}). Account locked for ${LOCKOUT_MINUTES} minutes.`,
+          lockedUntil: lockUntil,
+        });
+      }
+
       return res.status(401).json({ error: 'Invalid email or password' });
     }
 
-    const token = generateToken(user);
+    // Reset lockout counters on successful login
+    if (user.failedLoginAttempts > 0 || user.lockedUntil) {
+      await prisma.user.update({
+        where: { id: user.id },
+        data: { failedLoginAttempts: 0, lockedUntil: null },
+      });
+    }
+
+    const { accessToken } = await issueSessionTokens(user, req, res);
 
     // Auto log login activity
     try {
@@ -62,18 +142,67 @@ async function login(req, res, next) {
         },
       });
     } catch (logErr) {
-      console.warn('Could not log login activity:', logErr.message);
+      logger.warn('Could not log login activity', { error: logErr.message });
     }
 
     return res.json({
       message: 'Login successful',
-      token,
+      token: accessToken,
+      expiresIn: JWT_EXPIRES_IN,
       user: {
         id: user.id,
         name: user.name,
         email: user.email,
         role: user.role,
       },
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+
+async function refreshSession(req, res, next) {
+  try {
+    const cookies = parseCookies(req);
+    const rawToken = cookies[REFRESH_COOKIE_NAME] || req.body?.refreshToken;
+
+    if (!rawToken) {
+      return res.status(401).json({ error: 'Unauthorized: Refresh token missing' });
+    }
+
+    const tokenHash = sha256(rawToken);
+    const storedToken = await prisma.refreshToken.findUnique({
+      where: { tokenHash },
+      include: {
+        user: {
+          select: { id: true, name: true, email: true, role: true, isActive: true },
+        },
+      },
+    });
+
+    if (!storedToken || storedToken.revokedAt || storedToken.expiresAt < new Date()) {
+      clearRefreshTokenCookie(res);
+      return res.status(401).json({ error: 'Unauthorized: Invalid or expired refresh token' });
+    }
+
+    if (!storedToken.user || !storedToken.user.isActive) {
+      clearRefreshTokenCookie(res);
+      return res.status(403).json({ error: 'Forbidden: Account has been deactivated' });
+    }
+
+    // Token Rotation: revoke current refresh token and issue a fresh pair
+    await prisma.refreshToken.update({
+      where: { id: storedToken.id },
+      data: { revokedAt: new Date() },
+    });
+
+    const { accessToken } = await issueSessionTokens(storedToken.user, req, res);
+
+    return res.json({
+      message: 'Session refreshed successfully',
+      token: accessToken,
+      expiresIn: JWT_EXPIRES_IN,
+      user: storedToken.user,
     });
   } catch (err) {
     next(err);
@@ -95,7 +224,6 @@ async function forgotPassword(req, res, next) {
       where: { email: email.toLowerCase() },
     });
 
-    // To prevent email enumeration, return friendly message even if user doesn't exist
     if (!user) {
       return res.json({
         message: 'If an account exists with this email, password reset instructions have been dispatched to your inbox.',
@@ -106,7 +234,6 @@ async function forgotPassword(req, res, next) {
       return res.status(403).json({ error: 'This account has been deactivated. Contact Admin.' });
     }
 
-    // Generate self-contained signed reset token valid for 1 hour
     const resetToken = jwt.sign(
       { userId: user.id, email: user.email, purpose: 'PASSWORD_RESET' },
       JWT_SECRET,
@@ -116,7 +243,7 @@ async function forgotPassword(req, res, next) {
     const clientBaseUrl = process.env.CLIENT_URL || 'http://localhost:5173';
     const resetUrl = `${clientBaseUrl}?resetToken=${resetToken}&email=${encodeURIComponent(user.email)}`;
 
-    const emailResult = await sendPasswordResetEmail(user.email, user.name, resetUrl, resetToken);
+    await sendPasswordResetEmail(user.email, user.name, resetUrl, resetToken);
 
     await prisma.activityLog.create({
       data: {
@@ -173,7 +300,17 @@ async function resetPassword(req, res, next) {
 
     await prisma.user.update({
       where: { id: user.id },
-      data: { passwordHash: newPasswordHash },
+      data: {
+        passwordHash: newPasswordHash,
+        failedLoginAttempts: 0,
+        lockedUntil: null,
+      },
+    });
+
+    // Revoke all existing refresh tokens on password reset for security
+    await prisma.refreshToken.updateMany({
+      where: { userId: user.id, revokedAt: null },
+      data: { revokedAt: new Date() },
     });
 
     await prisma.activityLog.create({
@@ -194,23 +331,32 @@ async function resetPassword(req, res, next) {
   }
 }
 
-async function logout(req, res) {
-  return res.json({ message: 'Logout successful' });
+async function logout(req, res, next) {
+  try {
+    const cookies = parseCookies(req);
+    const rawToken = cookies[REFRESH_COOKIE_NAME] || req.body?.refreshToken;
+
+    if (rawToken) {
+      await prisma.refreshToken.updateMany({
+        where: { tokenHash: sha256(rawToken), revokedAt: null },
+        data: { revokedAt: new Date() },
+      });
+    }
+
+    clearRefreshTokenCookie(res);
+    return res.json({ message: 'Logout successful' });
+  } catch (err) {
+    next(err);
+  }
 }
 
 async function getMe(req, res) {
-  return res.json({
-    user: {
-      id: req.user.id,
-      name: req.user.name,
-      email: req.user.email,
-      role: req.user.role,
-    },
-  });
+  return res.json({ user: req.user });
 }
 
 module.exports = {
   login,
+  refreshSession,
   forgotPassword,
   resetPassword,
   logout,
