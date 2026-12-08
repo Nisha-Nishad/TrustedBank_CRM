@@ -37,6 +37,16 @@ A full-stack Customer Relationship Management (CRM) web application built for ba
 
 ---
 
+## 👥 Roles & Access Control
+
+| Role | Access & Permissions |
+|---|---|
+| **Admin** | Full system access — create, disable, or permanently delete users; view the Audit Trail; update branch & security settings; verify/reject KYC; approve/reject loan deals; restore or permanently delete records from Dustbin; and view all branch analytics. |
+| **Manager** | Branch oversight — view all leads, customers, deals, tickets, and reports; reassign leads to RMs; verify/reject KYC documents; approve/reject deals submitted by RMs (Maker-Checker); create or disable non-Admin users; and restore items from Dustbin. |
+| **Relationship Manager (RM)** | Own-portfolio access — manage own assigned leads, customers, KYC uploads, deals, tasks, notes, and tickets; submit deals for approval; download Sanction Letter PDFs for approved loans; use the EMI Calculator; and restore own deleted items from Dustbin. |
+
+---
+
 ## 🔐 Security Highlights
 
 - **Field-Level Encryption:** AES-256-GCM encryption at rest for sensitive KYC document numbers with masked API responses.
