@@ -28,8 +28,8 @@ describe('Commercial Features (Bulk CSV Import, Sanction PDF & Notifications)', 
 
     testCustomer = await prisma.customer.create({
       data: {
-        name: 'Sprint2 Sanction Applicant',
-        email: 'sprint2.applicant@example.com',
+        name: 'Test Sanction Applicant',
+        email: 'test.applicant@example.com',
         phone: '+91 98760 11223',
         city: 'Mumbai',
         type: 'INDIVIDUAL',
@@ -42,7 +42,7 @@ describe('Commercial Features (Bulk CSV Import, Sanction PDF & Notifications)', 
 
     draftDeal = await prisma.deal.create({
       data: {
-        title: 'Sprint2 Draft Personal Loan',
+        title: 'Test Draft Personal Loan',
         amount: 500000,
         stage: 'NEW',
         loanType: 'PERSONAL_LOAN',
@@ -56,7 +56,7 @@ describe('Commercial Features (Bulk CSV Import, Sanction PDF & Notifications)', 
 
     approvedDeal = await prisma.deal.create({
       data: {
-        title: 'Sprint2 Sanctioned Home Loan',
+        title: 'Test Sanctioned Home Loan',
         amount: 4500000,
         stage: 'DOCUMENTS',
         loanType: 'HOME_LOAN',
@@ -85,9 +85,9 @@ describe('Commercial Features (Bulk CSV Import, Sanction PDF & Notifications)', 
     it('Imports valid CSV rows, skips duplicate email/phone rows, and reports invalid rows', async () => {
       const csvContent = [
         'Name,Phone,Email,Source,Product Interest,Status,Assigned RM Email',
-        'Sprint2 Lead Alpha,+91 98221 77001,sprint2.alpha@example.com,WEBSITE,Home Loan (₹55 Lakh),NEW,rep1@trustbank.in',
-        'Sprint2 Lead Beta,+91 98221 77002,sprint2.beta@example.com,BRANCH,Auto Loan (₹14 Lakh),CONTACTED,rep1@trustbank.in',
-        'Duplicate Email Row,+91 98221 77099,sprint2.alpha@example.com,CALL,Personal Loan,NEW,rep1@trustbank.in',
+        'Test Lead Alpha,+91 98221 77001,test.alpha@example.com,WEBSITE,Home Loan (₹55 Lakh),NEW,rep1@trustbank.in',
+        'Test Lead Beta,+91 98221 77002,test.beta@example.com,BRANCH,Auto Loan (₹14 Lakh),CONTACTED,rep1@trustbank.in',
+        'Duplicate Email Row,+91 98221 77099,test.alpha@example.com,CALL,Personal Loan,NEW,rep1@trustbank.in',
         'Duplicate Phone Row,+91 98221 77002,unique.email@example.com,REFERRAL,Gold Loan,NEW,rep1@trustbank.in',
         'Bad Row,123,not-an-email,WEBSITE,Loan,NEW,',
       ].join('\n');
@@ -196,7 +196,7 @@ describe('Commercial Features (Bulk CSV Import, Sanction PDF & Notifications)', 
       const pdfText = pdfRes.body.toString('utf8');
       expect(pdfText.startsWith('%PDF-1.4')).toBe(true);
       expect(pdfText).toContain('LOAN SANCTION LETTER');
-      expect(pdfText).toContain('Sprint2 Sanction Applicant');
+      expect(pdfText).toContain('Test Sanction Applicant');
     });
   });
 });
