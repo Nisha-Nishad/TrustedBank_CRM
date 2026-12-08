@@ -29,7 +29,7 @@ model User {
   notifications     Notification[]
   deletedTrashItems TrashItem[]
 
-  // Phase 2 Banking Relations
+  // Banking Relations
   verifiedDocuments KycDocument[]
   approvedDeals     Deal[]        @relation("DealApprovals")
   assignedTickets   Ticket[]      @relation("AssignedTickets")
@@ -113,7 +113,7 @@ model Deal {
   ownerId    String
   owner      User      @relation(fields: [ownerId], references: [id])
 
-  // Phase 2: Banking Loan & Product Pipeline
+  // Banking Loan & Product Pipeline
   loanType          String?   @default("PERSONAL_LOAN") // HOME_LOAN, PERSONAL_LOAN, AUTO_LOAN, BUSINESS_LOAN, GOLD_LOAN
   tenureMonths      Int?      @default(36)
   interestRate      Float?    @default(10.5)
@@ -121,7 +121,7 @@ model Deal {
   eligibilityStatus String?   @default("PENDING") // ELIGIBLE, INELIGIBLE, CONDITIONAL, PENDING
   eligibilityNotes  String?
 
-  // Phase 2: Maker-Checker Approval Workflow
+  // Maker-Checker Approval Workflow
   approvalStatus    String    @default("DRAFT") // DRAFT, SUBMITTED_FOR_APPROVAL, APPROVED, REJECTED
   submittedAt       DateTime?
   approvedById      String?

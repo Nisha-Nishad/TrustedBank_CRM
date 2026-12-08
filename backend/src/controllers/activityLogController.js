@@ -45,7 +45,7 @@ async function listActivityLogs(req, res, next) {
   }
 }
 
-// Immutability Guard: Prompt 3 requirement - Audit logs cannot be edited or deleted
+// Audit logs are append-only and cannot be edited or deleted
 function rejectModification(req, res) {
   return res.status(403).json({
     error: 'Forbidden: Immutable Audit Trail. Bank regulatory audit logs cannot be edited or deleted.',

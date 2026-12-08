@@ -356,7 +356,7 @@ async function updateDealStage(req, res, next) {
   }
 }
 
-// Phase 2: Maker-Checker Workflow - Submit Deal for Approval (Maker)
+// Maker-Checker Workflow - Submit Deal for Approval (Maker)
 async function submitDealForApproval(req, res, next) {
   try {
     const { id } = req.params;
@@ -419,7 +419,7 @@ async function submitDealForApproval(req, res, next) {
   }
 }
 
-// Phase 2: Maker-Checker Workflow - Approve Deal (Checker: Manager or Admin)
+// Maker-Checker Workflow - Approve Deal (Checker: Manager or Admin)
 async function approveDeal(req, res, next) {
   try {
     const { id } = req.params;
@@ -501,7 +501,7 @@ async function approveDeal(req, res, next) {
   }
 }
 
-// Phase 2: Maker-Checker Workflow - Reject Deal (Checker: Manager or Admin)
+// Maker-Checker Workflow - Reject Deal (Checker: Manager or Admin)
 async function rejectDeal(req, res, next) {
   try {
     const { id } = req.params;
@@ -577,7 +577,7 @@ async function rejectDeal(req, res, next) {
   }
 }
 
-// Sprint 2: Official Loan Sanction Letter PDF Generator
+// Official Loan Sanction Letter PDF Generator
 async function downloadSanctionLetter(req, res, next) {
   try {
     const { id } = req.params;

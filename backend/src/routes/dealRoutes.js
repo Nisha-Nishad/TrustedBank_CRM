@@ -24,7 +24,7 @@ router.post('/', createDeal);
 router.put('/:id', updateDeal);
 router.patch('/:id/stage', updateDealStage);
 
-// Phase 2: Maker-Checker approval workflow endpoints
+// Maker-Checker approval workflow endpoints
 router.patch('/:id/submit-approval', submitDealForApproval);
 router.patch('/:id/approve', requireRole('ADMIN', 'MANAGER'), approveDeal);
 router.patch('/:id/reject', requireRole('ADMIN', 'MANAGER'), rejectDeal);

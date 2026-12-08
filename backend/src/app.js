@@ -20,7 +20,7 @@ const reportRoutes = require('./routes/reportRoutes');
 const settingsRoutes = require('./routes/settingsRoutes');
 const searchRoutes = require('./routes/searchRoutes');
 
-// Phase 2 & Sprint 2 Routes
+// Banking & Operations Routes
 const kycRoutes = require('./routes/kycRoutes');
 const ticketRoutes = require('./routes/ticketRoutes');
 const notificationRoutes = require('./routes/notificationRoutes');
@@ -116,7 +116,7 @@ app.use('/reports', reportRoutes);
 app.use('/settings', settingsRoutes);
 app.use('/search', searchRoutes);
 
-// Phase 2 & Sprint 2 Routes
+// Banking & Operations Routes
 app.use('/kyc', kycRoutes);
 app.use('/tickets', ticketRoutes);
 app.use('/notifications', notificationRoutes);

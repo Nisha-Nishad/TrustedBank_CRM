@@ -9,9 +9,9 @@ const prisma = new PrismaClient();
  * Only creates the initial Administrator account if zero Admin users exist.
  */
 async function main() {
-  const adminEmail = (process.env.INITIAL_ADMIN_EMAIL || 'ernishanishad@gmail.com').toLowerCase();
-  const adminName = process.env.INITIAL_ADMIN_NAME || 'Nisha Nishad';
-  const adminPassword = process.env.INITIAL_ADMIN_PASSWORD || '#dev@Free';
+  const adminEmail = (process.env.INITIAL_ADMIN_EMAIL || 'admin@trustbank.in').toLowerCase();
+  const adminName = process.env.INITIAL_ADMIN_NAME || 'System Admin';
+  const adminPassword = process.env.INITIAL_ADMIN_PASSWORD || 'ChangeMe@123';
 
   const existingAdminCount = await prisma.user.count({
     where: { role: 'ADMIN' },

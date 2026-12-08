@@ -4,7 +4,7 @@ const app = require('../app');
 const prisma = require('../config/db');
 const { isEncrypted, decrypt } = require('../utils/cryptoUtil');
 
-describe('Production Engineering Hardening Suite (Pillars 1-5)', () => {
+describe('Security & Production Readiness Test Suite', () => {
   let adminToken;
   let repToken;
   let lockoutUser;
@@ -62,7 +62,7 @@ describe('Production Engineering Hardening Suite (Pillars 1-5)', () => {
     await prisma.$disconnect();
   });
 
-  describe('Pillar 2 & 3A: AES-256-GCM PII Encryption & Signed KYC File Storage', () => {
+  describe('AES-256-GCM PII Encryption & Signed KYC File Storage', () => {
     it('Encrypts PAN number with AES-256-GCM at rest in DB and returns masked output', async () => {
       const res = await request(app)
         .post(`/kyc/customers/${testCustomer.id}/documents`)
@@ -122,7 +122,7 @@ describe('Production Engineering Hardening Suite (Pillars 1-5)', () => {
     });
   });
 
-  describe('Pillar 3B: Account Lockout & HttpOnly Refresh Token Rotation', () => {
+  describe('Account Lockout & HttpOnly Refresh Token Rotation', () => {
     it('Locks account (423 Locked) after 5 consecutive failed password attempts', async () => {
       for (let i = 1; i <= 4; i++) {
         const res = await request(app).post('/auth/login').send({
@@ -191,7 +191,7 @@ describe('Production Engineering Hardening Suite (Pillars 1-5)', () => {
     });
   });
 
-  describe('Pillar 3C & 4: Strict CORS Whitelist, Request-Id & Readiness Probe', () => {
+  describe('Strict CORS Whitelist, Request-Id & Readiness Probe', () => {
     it('Blocks unauthorized browser origin via CORS whitelist (403)', async () => {
       const res = await request(app)
         .get('/health')

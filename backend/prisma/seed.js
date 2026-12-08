@@ -21,21 +21,10 @@ async function main() {
   await prisma.customer.deleteMany();
   await prisma.user.deleteMany();
 
-  const nishaPasswordHash = await bcrypt.hash('#dev@Free', 10);
   const defaultPasswordHash = await bcrypt.hash('Password@123', 10);
 
   // 2. Administrators & Managers
-  const adminNisha = await prisma.user.create({
-    data: {
-      name: 'Nisha Nishad',
-      email: 'ernishanishad@gmail.com',
-      passwordHash: nishaPasswordHash,
-      role: 'ADMIN',
-      isActive: true,
-    },
-  });
-
-  const adminBackup = await prisma.user.create({
+  const admin = await prisma.user.create({
     data: {
       name: 'System Admin',
       email: 'admin@trustbank.in',
@@ -293,7 +282,7 @@ async function main() {
     },
   });
 
-  // 10. Seed Phase 2 KYC Documents for first 5 customers
+  // 10. Seed KYC Documents for first 5 customers
   const sampleKyc = [
     { documentType: 'PAN', documentNumber: 'ABCDE1234F', status: 'VERIFIED', custIndex: 0 },
     { documentType: 'AADHAAR', documentNumber: '987654321098', status: 'VERIFIED', custIndex: 0 },
@@ -325,7 +314,7 @@ async function main() {
   await prisma.customer.update({ where: { id: createdCustomers[2].id }, data: { kycStatus: 'PENDING', monthlyIncome: 95000, cibilScore: 710 } });
   await prisma.customer.update({ where: { id: createdCustomers[3].id }, data: { kycStatus: 'VERIFIED', monthlyIncome: 180000, cibilScore: 795 } });
 
-  // 11. Seed Phase 2 Support & Complaints Tickets
+  // 11. Seed Support & Complaints Tickets
   const ticketsData = [
     {
       ticketNumber: 'TICK-1001',

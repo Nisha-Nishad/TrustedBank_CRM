@@ -9,12 +9,11 @@ describe('Module 1: Authentication & Role-Based Access Control', () => {
   let createdUserId;
 
   beforeAll(async () => {
-    // Ensure Nisha's password hash is `#dev@Free` before running auth tests
     const bcrypt = require('bcryptjs');
-    const nishaHash = await bcrypt.hash('#dev@Free', 10);
+    const defaultHash = await bcrypt.hash('Password@123', 10);
     await prisma.user.updateMany({
-      where: { email: 'ernishanishad@gmail.com' },
-      data: { passwordHash: nishaHash },
+      where: { email: 'admin@trustbank.in' },
+      data: { passwordHash: defaultHash, isActive: true },
     });
 
     // Ensure demo users exist
@@ -46,17 +45,6 @@ describe('Module 1: Authentication & Role-Based Access Control', () => {
   });
 
   describe('POST /auth/login', () => {
-    it('Happy path: Admin Nisha Nishad logs in with custom credentials', async () => {
-      const res = await request(app).post('/auth/login').send({
-        email: 'ernishanishad@gmail.com',
-        password: '#dev@Free',
-      });
-      expect(res.statusCode).toBe(200);
-      expect(res.body.user.name).toBe('Nisha Nishad');
-      expect(res.body.user.role).toBe('ADMIN');
-      expect(res.body.token).toBeDefined();
-    });
-
     it('Happy path: Admin logs in successfully', async () => {
       const res = await request(app).post('/auth/login').send({
         email: 'admin@trustbank.in',
@@ -158,6 +146,7 @@ describe('Module 1: Authentication & Role-Based Access Control', () => {
     });
 
     it('Happy path: Manager can create a Sales Rep and disable them, but cannot delete (403)', async () => {
+      await prisma.user.deleteMany({ where: { email: 'mgr.created.rm@trustbank.in' } });
       const createRes = await request(app)
         .post('/users')
         .set('Authorization', `Bearer ${managerToken}`)
@@ -281,7 +270,7 @@ describe('Module 1: Authentication & Role-Based Access Control', () => {
 
     it('Happy path: POST /auth/forgot-password sends reset instructions to email', async () => {
       const res = await request(app).post('/auth/forgot-password').send({
-        email: 'ernishanishad@gmail.com',
+        email: 'admin@trustbank.in',
       });
       expect(res.statusCode).toBe(200);
       expect(res.body.message).toContain('dispatched to your email');
@@ -307,18 +296,18 @@ describe('Module 1: Authentication & Role-Based Access Control', () => {
 
       // Verify user can login with new password
       const loginRes = await request(app).post('/auth/login').send({
-        email: 'ernishanishad@gmail.com',
+        email: 'admin@trustbank.in',
         password: 'BrandNewPassword@2026',
       });
       expect(loginRes.statusCode).toBe(200);
 
-      // Restore password back to #dev@Free
+      // Restore password back to Password@123
       const forgotAgain = await request(app).post('/auth/forgot-password').send({
-        email: 'ernishanishad@gmail.com',
+        email: 'admin@trustbank.in',
       });
       await request(app).post('/auth/reset-password').send({
         token: forgotAgain.body.token,
-        newPassword: '#dev@Free',
+        newPassword: 'Password@123',
       });
     });
 

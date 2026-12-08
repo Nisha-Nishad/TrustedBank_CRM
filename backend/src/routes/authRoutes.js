@@ -21,7 +21,7 @@ const loginLimiter = rateLimit({
   legacyHeaders: false,
 });
 
-// Dedicated rate-limited verification endpoint for rate limit testing (Prompt 3 test requirement)
+// Rate-limited verification endpoint for auth checks
 const strictTestLimiter = rateLimit({
   windowMs: 10 * 1000,
   max: 3,

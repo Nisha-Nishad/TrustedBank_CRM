@@ -2,7 +2,7 @@ const request = require('supertest');
 const app = require('../app');
 const prisma = require('../config/db');
 
-describe('Sprint 2: Commercial Features (Bulk CSV Import, Sanction PDF & Notifications)', () => {
+describe('Commercial Features (Bulk CSV Import, Sanction PDF & Notifications)', () => {
   let adminToken;
   let managerToken;
   let rep1Token;
@@ -153,7 +153,7 @@ describe('Sprint 2: Commercial Features (Bulk CSV Import, Sanction PDF & Notific
       const appRes = await request(app)
         .patch(`/deals/${approvedDeal.id}/approve`)
         .set('Authorization', `Bearer ${managerToken}`)
-        .send({ approvalNotes: 'Approved for Sprint 2 PDF sanction test' });
+        .send({ approvalNotes: 'Approved for PDF sanction test' });
       expect(appRes.statusCode).toBe(200);
 
       // Verify Rep 1 received a DEAL_APPROVED notification

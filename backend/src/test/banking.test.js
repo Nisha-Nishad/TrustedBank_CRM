@@ -2,7 +2,7 @@ const request = require('supertest');
 const app = require('../app');
 const prisma = require('../config/db');
 
-describe('Prompt 3: Phase 2 (Bank-Specific Advanced Features)', () => {
+describe('Banking Features (KYC, Maker-Checker, Support Tickets, Audit Logs)', () => {
   let adminToken;
   let managerToken;
   let rep1Token;
@@ -70,7 +70,7 @@ describe('Prompt 3: Phase 2 (Bank-Specific Advanced Features)', () => {
   });
 
   afterAll(async () => {
-    // Cleanup Phase 2 test entities
+    // Cleanup test entities
     if (testCustomer1) {
       await prisma.ticket.deleteMany({ where: { customerId: testCustomer1.id } });
       await prisma.kycDocument.deleteMany({ where: { customerId: testCustomer1.id } });
