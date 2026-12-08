@@ -1,5 +1,6 @@
 const bcrypt = require('bcryptjs');
 const prisma = require('../config/db');
+const { isProtectedDemoEmail } = require('../utils/demoGuard');
 
 // In-memory persistent branch & compliance settings (or default configuration)
 let branchSettings = {
@@ -139,6 +140,12 @@ async function changePassword(req, res, next) {
     const user = await prisma.user.findUnique({ where: { id: req.user.id } });
     if (!user) {
       return res.status(404).json({ error: 'User not found' });
+    }
+
+    if (isProtectedDemoEmail(user.email)) {
+      return res.status(403).json({
+        error: 'Password changes are disabled for the public demo account.',
+      });
     }
 
     const isMatch = await bcrypt.compare(currentPassword, user.passwordHash);

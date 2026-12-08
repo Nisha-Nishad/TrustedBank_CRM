@@ -319,5 +319,47 @@ describe('Module 1: Authentication & Role-Based Access Control', () => {
       expect(res.statusCode).toBe(400);
       expect(res.body.error).toContain('Invalid or expired');
     });
+
+    it('Security check: protected demo account blocks password change and forgot-password (403)', async () => {
+      const bcrypt = require('bcryptjs');
+      const demoHash = await bcrypt.hash('Demo@2026', 10);
+      const demoUser = await prisma.user.upsert({
+        where: { email: 'demo.rm@trustbank.in' },
+        update: { passwordHash: demoHash, isActive: true },
+        create: {
+          name: 'Demo RM',
+          email: 'demo.rm@trustbank.in',
+          passwordHash: demoHash,
+          role: 'SALES_REP',
+          isActive: true,
+        },
+      });
+
+      try {
+        const forgotRes = await request(app).post('/auth/forgot-password').send({
+          email: 'demo.rm@trustbank.in',
+        });
+        expect(forgotRes.statusCode).toBe(403);
+
+        const loginRes = await request(app).post('/auth/login').send({
+          email: 'demo.rm@trustbank.in',
+          password: 'Demo@2026',
+        });
+        expect(loginRes.statusCode).toBe(200);
+
+        const changeRes = await request(app)
+          .post('/settings/change-password')
+          .set('Authorization', `Bearer ${loginRes.body.token}`)
+          .send({
+            currentPassword: 'Demo@2026',
+            newPassword: 'HackedPassword@123',
+          });
+        expect(changeRes.statusCode).toBe(403);
+      } finally {
+        await prisma.refreshToken.deleteMany({ where: { userId: demoUser.id } });
+        await prisma.activityLog.deleteMany({ where: { userId: demoUser.id } });
+        await prisma.user.deleteMany({ where: { id: demoUser.id } });
+      }
+    });
   });
 });

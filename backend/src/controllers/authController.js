@@ -15,6 +15,7 @@ const {
 } = require('../middleware/auth');
 const { sha256 } = require('../utils/cryptoUtil');
 const { logger } = require('../utils/logger');
+const { isProtectedDemoEmail } = require('../utils/demoGuard');
 const { sendPasswordResetEmail } = require('../services/emailService');
 
 const MAX_FAILED_LOGINS = parseInt(process.env.MAX_FAILED_LOGINS || '5', 10);
@@ -88,6 +89,11 @@ async function login(req, res, next) {
 
     const isMatch = await bcrypt.compare(password, user.passwordHash);
     if (!isMatch) {
+      // Do not lock out shared public demo accounts on visitor typos
+      if (isProtectedDemoEmail(user.email)) {
+        return res.status(401).json({ error: 'Invalid email or password' });
+      }
+
       const nextAttempts = (user.failedLoginAttempts || 0) + 1;
       const shouldLock = nextAttempts >= MAX_FAILED_LOGINS;
       const lockUntil = shouldLock ? new Date(Date.now() + LOCKOUT_MINUTES * 60 * 1000) : null;
@@ -220,6 +226,12 @@ async function forgotPassword(req, res, next) {
     }
 
     const { email } = parseResult.data;
+    if (isProtectedDemoEmail(email)) {
+      return res.status(403).json({
+        error: 'Password reset is disabled for the public demo account.',
+      });
+    }
+
     const user = await prisma.user.findUnique({
       where: { email: email.toLowerCase() },
     });
@@ -294,6 +306,12 @@ async function resetPassword(req, res, next) {
 
     if (!user) {
       return res.status(404).json({ error: 'User account no longer exists' });
+    }
+
+    if (isProtectedDemoEmail(user.email)) {
+      return res.status(403).json({
+        error: 'Password reset is disabled for the public demo account.',
+      });
     }
 
     const newPasswordHash = await bcrypt.hash(newPassword, 10);
