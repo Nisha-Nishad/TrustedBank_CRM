@@ -197,7 +197,7 @@ export default function LeadsPage({ user, onNotify }) {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <div className="text-xs text-[#64748B]">Pipeline Management &bull; Phase 1 &amp; Sprint 2</div>
+          <div className="text-xs text-[#64748B]">Lead &amp; Inquiry Pipeline</div>
           <h2 className="text-lg sm:text-xl font-bold text-[#0F172A]">Leads Management</h2>
         </div>
         <div className="flex items-center gap-2 w-full sm:w-auto">

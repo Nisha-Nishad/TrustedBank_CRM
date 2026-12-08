@@ -88,7 +88,7 @@ export default function TasksPage({ onNotify }) {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <div className="text-xs text-[#64748B]">Action Items & Reminders &bull; Phase 1</div>
+          <div className="text-xs text-[#64748B]">Action Items &amp; Follow-Up Reminders</div>
           <h2 className="text-lg sm:text-xl font-bold text-[#0F172A]">Tasks Management</h2>
         </div>
         <Button onClick={() => setIsModalOpen(true)} className="w-full sm:w-auto justify-center">

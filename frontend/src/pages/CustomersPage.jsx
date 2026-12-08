@@ -74,7 +74,7 @@ export default function CustomersPage({ onViewCustomer360, onNotify }) {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <div className="text-xs text-[#64748B]">Customer Master &bull; Phase 1</div>
+          <div className="text-xs text-[#64748B]">Customer Master Directory</div>
           <h2 className="text-lg sm:text-xl font-bold text-[#0F172A]">Customer Directory</h2>
         </div>
         <Button onClick={() => setIsModalOpen(true)} className="w-full sm:w-auto justify-center">

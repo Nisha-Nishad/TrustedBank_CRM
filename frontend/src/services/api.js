@@ -266,7 +266,7 @@ export const api = {
   // Global Search
   search: (query) => apiRequest(`/search?q=${encodeURIComponent(query)}`),
 
-  // Phase 2: KYC Module (with Signed Download URL & Multipart Upload support)
+  // KYC Module (Signed Download URL & Multipart Upload)
   getKycDocuments: (customerId) => apiRequest(`/kyc/customers/${customerId}/documents`),
   addKycDocument: (customerId, docData) =>
     apiRequest(`/kyc/customers/${customerId}/documents`, {
@@ -288,7 +288,7 @@ export const api = {
       method: 'DELETE',
     }),
 
-  // Phase 2: Maker-Checker Approval Workflow
+  // Maker-Checker Approval Workflow
   submitDealApproval: (dealId) =>
     apiRequest(`/deals/${dealId}/submit-approval`, {
       method: 'PATCH',
@@ -326,7 +326,7 @@ export const api = {
     window.URL.revokeObjectURL(url);
   },
 
-  // Sprint 2: In-App Notifications
+  // In-App Notifications
   getNotifications: () => apiRequest('/notifications'),
   markNotificationRead: (id) =>
     apiRequest(`/notifications/${id}/read`, { method: 'PATCH' }),
@@ -345,7 +345,7 @@ export const api = {
   emptyTrash: () =>
     apiRequest('/trash', { method: 'DELETE' }),
 
-  // Phase 2: Complaints / Support Tickets
+  // Complaints / Support Tickets
   getTickets: (params = {}) => {
     const q = new URLSearchParams(params).toString();
     return apiRequest(`/tickets${q ? `?${q}` : ''}`);
